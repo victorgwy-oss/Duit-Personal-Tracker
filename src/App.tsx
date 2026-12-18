@@ -17,6 +17,7 @@ import FastingScreen from './screens/Fasting'
 import QuickAdd from './screens/QuickAdd'
 import ReceiptScanner from './screens/ReceiptScanner'
 import Onboarding from './screens/Onboarding'
+import Wordmark from './components/Wordmark'
 
 type Tab = 'home' | 'txns' | 'analytics' | 'recurring' | 'fast' | 'settings'
 
@@ -145,7 +146,7 @@ export function BottomNav({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void 
 function SplashScreen() {
   return (
     <div className="min-h-full flex items-center justify-center text-ink-500">
-      <div className="animate-pulse text-2xl font-semibold">Duit</div>
+      <Wordmark className="animate-pulse text-2xl font-semibold" />
     </div>
   )
 }

@@ -20,7 +20,7 @@ import { formatMoney, formatMoneyShort, formatShortDate } from '../lib/format'
 
 // "Feeling broke?" — opened instead of a banking app when the sinking feeling
 // hits. Shows, in one calm place, what's actually true today. Every figure comes
-// from what's recorded in Duit; nothing is rounded up or estimated.
+// from what's recorded in ViGor; nothing is rounded up or estimated.
 export default function GroundingSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const wins = useWins()
   const settings = useSettings()
@@ -84,7 +84,7 @@ export default function GroundingSheet({ open, onClose }: { open: boolean; onClo
           ) : (
             <Card>
               <p className="text-sm text-ink-300 mb-2">
-                Add your savings and Duit will show how long you're covered, even if nothing came in.
+                Add your savings and ViGor will show how long you're covered, even if nothing came in.
               </p>
               <LinkButton onClick={() => setAssetsOpen(true)}>Add your savings →</LinkButton>
             </Card>
@@ -178,7 +178,7 @@ export default function GroundingSheet({ open, onClose }: { open: boolean; onClo
             what you built.
           </p>
           <p className="text-[11px] text-ink-500">
-            Based on what's recorded in Duit.
+            Based on what's recorded in ViGor.
             {worth.savingsAsOf && ` Savings last updated ${formatShortDate(worth.savingsAsOf)}.`}
           </p>
 

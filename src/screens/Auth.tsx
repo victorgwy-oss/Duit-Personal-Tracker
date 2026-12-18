@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { sendMagicLink } from '../lib/supabase'
+import Wordmark from '../components/Wordmark'
 
 // Passwordless sign-in. Shown only in online mode when there's no session.
 export default function Auth() {
@@ -26,7 +27,7 @@ export default function Auth() {
   return (
     <div className="min-h-full flex flex-col justify-center max-w-md mx-auto px-6 safe-top">
       <div className="mb-8">
-        <div className="text-3xl font-bold text-ink-100">Duit</div>
+        <Wordmark className="block text-3xl font-bold text-ink-100" />
         <p className="text-ink-400 mt-1">Sign in to sync across your devices.</p>
       </div>
 

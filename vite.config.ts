@@ -9,9 +9,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
-        name: 'Duit — Finance Tracker',
-        short_name: 'Duit',
-        description: 'Unified spending tracker for TouchNGo + credit card',
+        name: 'ViGor — Money & Fasting',
+        short_name: 'ViGor',
+        description: 'Personal money and fasting tracker',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',

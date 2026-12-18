@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { saveSettings } from '../lib/repo'
 import { formatMoney } from '../lib/format'
 import AmountField from '../components/AmountField'
+import Wordmark from '../components/Wordmark'
 
 // One-time setup so the dashboard can compute projected savings from day one.
 export default function Onboarding() {
@@ -22,9 +23,9 @@ export default function Onboarding() {
   return (
     <div className="min-h-full flex flex-col max-w-md mx-auto px-6 py-10 safe-top">
       <div className="mb-8">
-        <div className="text-3xl font-bold text-ink-100">Duit</div>
+        <Wordmark className="block text-3xl font-bold text-ink-100" />
         <p className="text-ink-400 mt-1">
-          One glance at everything you spend — TouchNGo and card together.
+          Your money and your fasting, in one place.
         </p>
       </div>
 

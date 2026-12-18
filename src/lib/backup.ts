@@ -79,7 +79,7 @@ export async function exportBackup(): Promise<void> {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `duit-backup-${new Date().toISOString().slice(0, 10)}.json`
+  a.download = `vigor-backup-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   URL.revokeObjectURL(url)
 }
@@ -88,7 +88,7 @@ export async function importBackup(file: File): Promise<{ transactions: number }
   const text = await file.text()
   const parsed = JSON.parse(text) as BackupFile
   if (parsed.app !== 'duit-finance') {
-    throw new Error('Not a Duit backup file.')
+    throw new Error('Not a ViGor (Duit) backup file.')
   }
   const { accounts, categories, transactions, recurring, settings, incomeSources, incomeOverrides, incomePayments } =
     parsed.data
