@@ -1,3 +1,4 @@
+import type { Table } from 'dexie'
 import { db } from '../db'
 
 // Full local export/import. This is the user's safety net and the manual way to
@@ -18,28 +19,61 @@ interface BackupFile {
     incomePayments?: unknown[]
     assets?: unknown[]
     wellbeing?: unknown[]
+    fasts?: unknown[]
+    fastProfile?: unknown[]
+    weights?: unknown[]
   }
 }
 
 export async function exportBackup(): Promise<void> {
-  const [accounts, categories, transactions, recurring, settings, incomeSources, incomeOverrides, incomePayments, assets, wellbeing] =
-    await Promise.all([
-      db.accounts.toArray(),
-      db.categories.toArray(),
-      db.transactions.toArray(),
-      db.recurring.toArray(),
-      db.settings.toArray(),
-      db.incomeSources.toArray(),
-      db.incomeOverrides.toArray(),
-      db.incomePayments.toArray(),
-      db.assets.toArray(),
-      db.wellbeing.toArray(),
-    ])
+  const [
+    accounts,
+    categories,
+    transactions,
+    recurring,
+    settings,
+    incomeSources,
+    incomeOverrides,
+    incomePayments,
+    assets,
+    wellbeing,
+    fasts,
+    fastProfile,
+    weights,
+  ] = await Promise.all([
+    db.accounts.toArray(),
+    db.categories.toArray(),
+    db.transactions.toArray(),
+    db.recurring.toArray(),
+    db.settings.toArray(),
+    db.incomeSources.toArray(),
+    db.incomeOverrides.toArray(),
+    db.incomePayments.toArray(),
+    db.assets.toArray(),
+    db.wellbeing.toArray(),
+    db.fasts.toArray(),
+    db.fastProfile.toArray(),
+    db.weights.toArray(),
+  ])
   const payload: BackupFile = {
     app: 'duit-finance',
     version: 1,
     exportedAt: new Date().toISOString(),
-    data: { accounts, categories, transactions, recurring, settings, incomeSources, incomeOverrides, incomePayments, assets, wellbeing },
+    data: {
+      accounts,
+      categories,
+      transactions,
+      recurring,
+      settings,
+      incomeSources,
+      incomeOverrides,
+      incomePayments,
+      assets,
+      wellbeing,
+      fasts,
+      fastProfile,
+      weights,
+    },
   }
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
@@ -56,8 +90,18 @@ export async function importBackup(file: File): Promise<{ transactions: number }
   if (parsed.app !== 'duit-finance') {
     throw new Error('Not a Duit backup file.')
   }
-  const { accounts, categories, transactions, recurring, settings, incomeSources, incomeOverrides, incomePayments, assets, wellbeing } =
+  const { accounts, categories, transactions, recurring, settings, incomeSources, incomeOverrides, incomePayments } =
     parsed.data
+  // Tables added after the original backup format. Each is replaced only when
+  // the backup actually contains it, so restoring an older backup never wipes
+  // net worth, fasting or weight data it didn't know about.
+  const optional: [Table<any, string>, unknown[] | undefined][] = [
+    [db.assets, parsed.data.assets],
+    [db.wellbeing, parsed.data.wellbeing],
+    [db.fasts, parsed.data.fasts],
+    [db.fastProfile, parsed.data.fastProfile],
+    [db.weights, parsed.data.weights],
+  ]
   await db.transaction(
     'rw',
     [
@@ -71,6 +115,9 @@ export async function importBackup(file: File): Promise<{ transactions: number }
       db.incomePayments,
       db.assets,
       db.wellbeing,
+      db.fasts,
+      db.fastProfile,
+      db.weights,
     ],
     async () => {
       await db.accounts.clear()
@@ -81,8 +128,6 @@ export async function importBackup(file: File): Promise<{ transactions: number }
       await db.incomeSources.clear()
       await db.incomeOverrides.clear()
       await db.incomePayments.clear()
-      await db.assets.clear()
-      await db.wellbeing.clear()
       await db.accounts.bulkAdd(accounts as never)
       await db.categories.bulkAdd(categories as never)
       await db.transactions.bulkAdd(transactions as never)
@@ -91,8 +136,11 @@ export async function importBackup(file: File): Promise<{ transactions: number }
       if (incomeSources) await db.incomeSources.bulkAdd(incomeSources as never)
       if (incomeOverrides) await db.incomeOverrides.bulkAdd(incomeOverrides as never)
       if (incomePayments) await db.incomePayments.bulkAdd(incomePayments as never)
-      if (assets) await db.assets.bulkAdd(assets as never)
-      if (wellbeing) await db.wellbeing.bulkAdd(wellbeing as never)
+      for (const [table, rows] of optional) {
+        if (!rows) continue
+        await table.clear()
+        await table.bulkAdd(rows as never)
+      }
     },
   )
   return { transactions: (transactions as unknown[]).length }

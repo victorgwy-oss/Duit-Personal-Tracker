@@ -15,6 +15,7 @@ export default function AmountField({
   title = 'Enter amount',
   className,
   autoOpen = false,
+  suffix,
 }: {
   value: number
   onChange: (n: number) => void
@@ -25,6 +26,7 @@ export default function AmountField({
   title?: string
   className?: string
   autoOpen?: boolean // open the keypad immediately (e.g. when adding a new entry)
+  suffix?: string // unit after the number, e.g. "kg" or "h" (pass currency="" to drop "RM")
 }) {
   const [open, setOpen] = useState(autoOpen)
   const shown = value ? value.toLocaleString('en-MY', { maximumFractionDigits: 2 }) : ''
@@ -36,7 +38,7 @@ export default function AmountField({
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={`${base} ${className ?? ''}`}>
-        <span className={`text-ink-500 ${compact ? 'text-xs mr-1' : 'text-sm'}`}>{currency}</span>
+        {currency && <span className={`text-ink-500 ${compact ? 'text-xs mr-1' : 'text-sm'}`}>{currency}</span>}
         <span
           className={`flex-1 tabular-nums ${compact ? 'text-right text-sm' : big ? 'text-lg font-semibold' : 'text-base'} ${
             shown ? 'text-ink-100' : 'text-ink-500'
@@ -44,12 +46,14 @@ export default function AmountField({
         >
           {shown || placeholder}
         </span>
+        {suffix && <span className={`text-ink-500 ${compact ? 'text-xs ml-1' : 'text-sm'}`}>{suffix}</span>}
       </button>
       <KeypadSheet
         open={open}
         onClose={() => setOpen(false)}
         title={title}
         currency={currency}
+        suffix={suffix}
         value={value}
         onDone={(n) => {
           onChange(n)
@@ -65,6 +69,7 @@ function KeypadSheet({
   onClose,
   title,
   currency,
+  suffix,
   value,
   onDone,
 }: {
@@ -72,6 +77,7 @@ function KeypadSheet({
   onClose: () => void
   title: string
   currency: string
+  suffix?: string
   value: number
   onDone: (n: number) => void
 }) {
@@ -86,8 +92,9 @@ function KeypadSheet({
       <div className="flex flex-col gap-5">
         <div className="text-center pt-1">
           <div className="text-5xl font-bold text-ink-100 tabular-nums">
-            <span className="text-2xl text-ink-500 align-top mr-1">{currency}</span>
+            {currency && <span className="text-2xl text-ink-500 align-top mr-1">{currency}</span>}
             {amount || '0'}
+            {suffix && <span className="text-2xl text-ink-500 ml-1">{suffix}</span>}
           </div>
         </div>
         <Keypad onPress={(k) => setAmount((p) => applyAmountKey(p, k))} />

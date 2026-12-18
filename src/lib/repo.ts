@@ -11,8 +11,12 @@ import type {
   Asset,
   AssetKind,
   Wellbeing,
+  Fast,
+  FastProfile,
+  WeightEntry,
 } from './types'
 import { overrideId } from './income'
+import { currentTimeZone } from './fasting'
 import { getCycle, shiftCycle } from './cycle'
 import { fromISO, todayISO } from './format'
 import { addDaysISO, assetValue } from './wins'
@@ -363,4 +367,102 @@ export async function saveSettings(patch: Partial<Settings>): Promise<void> {
   const updated: Settings = { ...base, ...patch, id: 'singleton', updatedAt: now() }
   await db.settings.put(updated)
   queuePush('settings', updated)
+}
+
+// ---- Fasting ----
+export const DEFAULT_FAST_PROFILE: FastProfile = {
+  id: 'profile',
+  regimen: '16:8',
+  customHours: 16,
+  baselineAt: null,
+  baselineDate: null,
+  baselineHours: 0,
+  baselineStreak: 0,
+  baselineLongestHours: 0,
+  updatedAt: 0,
+}
+
+export async function saveFastProfile(patch: Partial<Omit<FastProfile, 'id'>>): Promise<void> {
+  const existing = (await db.fastProfile.get('profile')) ?? DEFAULT_FAST_PROFILE
+  const updated: FastProfile = { ...existing, ...patch, id: 'profile', updatedAt: now() }
+  await db.fastProfile.put(updated)
+  queuePush('fastProfile', updated)
+}
+
+// Only one fast runs at a time: starting while one is running returns it.
+export async function startFast(input: { goalHours: number; regimen: string; startAt?: number }): Promise<Fast> {
+  const running = await db.fasts.filter((f) => !f.deleted && f.endAt == null).first()
+  if (running) return running
+  const t = now()
+  const row: Fast = {
+    id: uid(),
+    startAt: input.startAt ?? t,
+    tz: currentTimeZone(),
+    goalHours: input.goalHours,
+    regimen: input.regimen,
+    note: '',
+    createdAt: t,
+    updatedAt: t,
+  }
+  await db.fasts.put(row)
+  queuePush('fasts', row)
+  return row
+}
+
+export async function updateFast(
+  id: string,
+  patch: Partial<Pick<Fast, 'startAt' | 'endAt' | 'goalHours' | 'regimen' | 'note'>>,
+): Promise<void> {
+  const existing = await db.fasts.get(id)
+  if (!existing) return
+  const updated: Fast = { ...existing, ...patch, id, updatedAt: now() }
+  await db.fasts.put(updated)
+  queuePush('fasts', updated)
+}
+
+export async function endFast(id: string, endAt: number = now()): Promise<void> {
+  await updateFast(id, { endAt })
+}
+
+// Undo an accidental "End fast": the fast keeps running from its original start.
+export async function resumeFast(id: string): Promise<void> {
+  const existing = await db.fasts.get(id)
+  if (!existing) return
+  const { endAt: _ended, ...rest } = existing
+  const updated: Fast = { ...rest, updatedAt: now() }
+  await db.fasts.put(updated)
+  queuePush('fasts', updated)
+}
+
+export async function deleteFast(id: string): Promise<void> {
+  const existing = await db.fasts.get(id)
+  if (!existing) return
+  const updated: Fast = { ...existing, deleted: true, updatedAt: now() }
+  await db.fasts.put(updated)
+  queuePush('fasts', updated)
+}
+
+// ---- Weight ----
+export async function addWeight(input: { date: string; kg: number; note?: string }): Promise<WeightEntry> {
+  const t = now()
+  const row: WeightEntry = { id: uid(), date: input.date, kg: input.kg, note: input.note?.trim() ?? '', createdAt: t, updatedAt: t }
+  await db.weights.put(row)
+  queuePush('weights', row)
+  return row
+}
+
+export async function updateWeight(id: string, patch: Partial<Pick<WeightEntry, 'date' | 'kg' | 'note'>>): Promise<void> {
+  const existing = await db.weights.get(id)
+  if (!existing) return
+  const updated: WeightEntry = { ...existing, ...patch, id, updatedAt: now() }
+  await db.weights.put(updated)
+  queuePush('weights', updated)
+}
+
+export async function deleteWeight(id: string): Promise<void> {
+  const existing = await db.weights.get(id)
+  if (!existing) return
+  const updated: WeightEntry = { ...existing, deleted: true, updatedAt: now() }
+  await db.weights.put(updated)
+  queuePush('weights', updated)
 }

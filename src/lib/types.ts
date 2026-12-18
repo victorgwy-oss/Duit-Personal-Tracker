@@ -156,3 +156,47 @@ export interface IncomeOverride {
   updatedAt: number
   deleted?: boolean
 }
+
+// ---- Fasting ----
+
+// One fast. Times are absolute instants (epoch ms), so a fast's length is right
+// no matter which timezone the phone is in; `tz` records where it started so
+// the calendar days it counts toward don't shift when you travel.
+export interface Fast {
+  id: string
+  startAt: number
+  endAt?: number // absent = still running
+  tz: string // IANA zone at start, e.g. "Asia/Kuala_Lumpur"
+  goalHours: number
+  regimen: string // regimen id at start, e.g. "16:8"
+  note: string
+  createdAt: number
+  updatedAt: number
+  deleted?: boolean
+}
+
+// Fasting preferences plus the records carried over from a previous app.
+// Single row per user (like Settings).
+export interface FastProfile {
+  id: 'profile'
+  regimen: string
+  customHours: number
+  // Carry-over from the old tracker, taken at a switchover moment with no fast
+  // running. Null = nothing carried over.
+  baselineAt: number | null // epoch ms of the switchover
+  baselineDate: string | null // local ISO date of the switchover (streak anchor)
+  baselineHours: number // total fasting hours up to the switchover
+  baselineStreak: number // streak in days, including baselineDate
+  baselineLongestHours: number
+  updatedAt: number
+}
+
+export interface WeightEntry {
+  id: string
+  date: string // local ISO date
+  kg: number
+  note: string
+  createdAt: number
+  updatedAt: number
+  deleted?: boolean
+}

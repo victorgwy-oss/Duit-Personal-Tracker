@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DEFAULT_SETTINGS } from '../db'
-import { DEFAULT_WELLBEING } from '../lib/repo'
+import { DEFAULT_FAST_PROFILE, DEFAULT_WELLBEING } from '../lib/repo'
 import type {
   Account,
   Asset,
@@ -9,6 +9,9 @@ import type {
   IncomeOverride,
   IncomePayment,
   Wellbeing,
+  Fast,
+  FastProfile,
+  WeightEntry,
 } from '../lib/types'
 
 export function useAssets(): Asset[] | undefined {
@@ -95,4 +98,16 @@ export function useLookups() {
   const accountMap = new Map((accounts ?? []).map((a) => [a.id, a]))
   const categoryMap = new Map((categories ?? []).map((c) => [c.id, c]))
   return { accounts, categories, accountMap, categoryMap }
+}
+
+export function useFasts(): Fast[] | undefined {
+  return useLiveQuery(() => db.fasts.filter((f) => !f.deleted).toArray(), [])
+}
+
+export function useFastProfile(): FastProfile | undefined {
+  return useLiveQuery(async () => (await db.fastProfile.get('profile')) ?? DEFAULT_FAST_PROFILE, [])
+}
+
+export function useWeights(): WeightEntry[] | undefined {
+  return useLiveQuery(() => db.weights.filter((w) => !w.deleted).toArray(), [])
 }

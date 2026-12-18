@@ -7,17 +7,18 @@ import { isOnlineMode } from './lib/config'
 import { getSession, onAuthChange } from './lib/supabase'
 import { setUser, bootstrap, startAutoSync, whenInitialSyncDone } from './lib/sync'
 import Auth from './screens/Auth'
-import { HomeIcon, ListIcon, RepeatIcon, GearIcon, PlusIcon, CameraIcon, ChartIcon } from './components/icons'
+import { HomeIcon, ListIcon, RepeatIcon, GearIcon, PlusIcon, CameraIcon, ChartIcon, TimerIcon } from './components/icons'
 import Dashboard from './screens/Dashboard'
 import TransactionsScreen from './screens/Transactions'
 import RecurringScreen from './screens/Recurring'
 import SettingsScreen from './screens/Settings'
 import Analytics from './screens/Analytics'
+import FastingScreen from './screens/Fasting'
 import QuickAdd from './screens/QuickAdd'
 import ReceiptScanner from './screens/ReceiptScanner'
 import Onboarding from './screens/Onboarding'
 
-type Tab = 'home' | 'txns' | 'analytics' | 'recurring' | 'settings'
+type Tab = 'home' | 'txns' | 'analytics' | 'recurring' | 'fast' | 'settings'
 
 export default function App() {
   const settings = useSettings()
@@ -73,10 +74,11 @@ export default function App() {
   return (
     <div className="min-h-full flex flex-col max-w-md mx-auto relative">
       <main className="flex-1 pb-28">
-        {tab === 'home' && <Dashboard onScan={() => setScanner(true)} />}
+        {tab === 'home' && <Dashboard onScan={() => setScanner(true)} onOpenFast={() => setTab('fast')} />}
         {tab === 'txns' && <TransactionsScreen />}
         {tab === 'analytics' && <Analytics />}
         {tab === 'recurring' && <RecurringScreen />}
+        {tab === 'fast' && <FastingScreen />}
         {tab === 'settings' && <SettingsScreen />}
       </main>
 
@@ -106,24 +108,25 @@ export default function App() {
   )
 }
 
-function BottomNav({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+export function BottomNav({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
   const items: { id: Tab; label: string; Icon: typeof HomeIcon }[] = [
     { id: 'home', label: 'Home', Icon: HomeIcon },
     { id: 'txns', label: 'Activity', Icon: ListIcon },
     { id: 'analytics', label: 'Analytics', Icon: ChartIcon },
     { id: 'recurring', label: 'Recurring', Icon: RepeatIcon },
+    { id: 'fast', label: 'Fast', Icon: TimerIcon },
     { id: 'settings', label: 'Settings', Icon: GearIcon },
   ]
   return (
     <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-ink-900/95 backdrop-blur border-t border-ink-800 safe-bottom z-40">
-      <div className="grid grid-cols-5">
+      <div className="grid grid-cols-6">
         {items.map(({ id, label, Icon }) => {
           const active = tab === id
           return (
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`flex flex-col items-center gap-1 py-3 text-xs transition ${
+              className={`flex flex-col items-center gap-1 py-3 text-[11px] transition ${
                 active ? 'text-brand-400' : 'text-ink-500'
               }`}
             >

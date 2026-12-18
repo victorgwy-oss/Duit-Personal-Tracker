@@ -10,6 +10,9 @@ import type {
   IncomePayment,
   Asset,
   Wellbeing,
+  Fast,
+  FastProfile,
+  WeightEntry,
 } from './lib/types'
 
 // Local-first store. This is the single source the UI reads/writes.
@@ -26,6 +29,9 @@ export class FinanceDB extends Dexie {
   incomePayments!: Table<IncomePayment, string>
   assets!: Table<Asset, string>
   wellbeing!: Table<Wellbeing, string>
+  fasts!: Table<Fast, string>
+  fastProfile!: Table<FastProfile, string>
+  weights!: Table<WeightEntry, string>
 
   constructor() {
     super('duit-finance')
@@ -50,6 +56,12 @@ export class FinanceDB extends Dexie {
     this.version(4).stores({
       assets: 'id, kind, deleted',
       wellbeing: 'id',
+    })
+    // v5: fasting tracker (fasts + profile with carried-over records) and weight log.
+    this.version(5).stores({
+      fasts: 'id, startAt, deleted',
+      fastProfile: 'id',
+      weights: 'id, date, deleted',
     })
   }
 }
@@ -150,6 +162,9 @@ export async function wipeLocalData() {
       db.incomePayments,
       db.assets,
       db.wellbeing,
+      db.fasts,
+      db.fastProfile,
+      db.weights,
     ],
     async () => {
       await Promise.all([
@@ -163,6 +178,9 @@ export async function wipeLocalData() {
         db.incomePayments.clear(),
         db.assets.clear(),
         db.wellbeing.clear(),
+        db.fasts.clear(),
+        db.fastProfile.clear(),
+        db.weights.clear(),
       ])
     },
   )

@@ -59,3 +59,6 @@ export const CheckIcon = (p: P) => (
 export const ChartIcon = (p: P) => (
   <svg {...base(p)}><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="6" rx="1" /><rect x="12" y="8" width="3" height="10" rx="1" /><rect x="17" y="4" width="3" height="14" rx="1" /></svg>
 )
+export const TimerIcon = (p: P) => (
+  <svg {...base(p)}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9.5 2h5M12 2v3" /></svg>
+)

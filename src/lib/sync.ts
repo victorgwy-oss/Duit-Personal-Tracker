@@ -16,9 +16,12 @@ export type SyncTable =
   | 'incomePayments'
   | 'assets'
   | 'wellbeing'
+  | 'fasts'
+  | 'fastProfile'
+  | 'weights'
 
 // One row per user, keyed by user_id (no id column in the cloud).
-const SINGLETONS = new Set<SyncTable>(['settings', 'wellbeing'])
+const SINGLETONS = new Set<SyncTable>(['settings', 'wellbeing', 'fastProfile'])
 
 // --- Table mapping between the local (camelCase) store and Postgres (snake_case) ---
 interface TableConfig {
@@ -109,9 +112,31 @@ const TABLES: Record<SyncTable, TableConfig> = {
     toRemote: (r, uid) => ({ id: r.id, user_id: uid, source_id: r.sourceId, date: r.date, amount: r.amount, note: r.note ?? '', created_at: r.createdAt, updated_at: r.updatedAt, deleted: !!r.deleted }),
     fromRemote: (x) => ({ id: x.id, sourceId: x.source_id, date: x.date, amount: num(x.amount), note: x.note ?? '', createdAt: num(x.created_at), updatedAt: num(x.updated_at), deleted: !!x.deleted }),
   },
+  fastProfile: {
+    remote: 'fast_profile',
+    dexie: () => db.fastProfile,
+    toRemote: (r, uid) => ({ user_id: uid, regimen: r.regimen, custom_hours: r.customHours, baseline_at: r.baselineAt ?? null, baseline_date: r.baselineDate ?? null, baseline_hours: r.baselineHours, baseline_streak: r.baselineStreak, baseline_longest_hours: r.baselineLongestHours, updated_at: r.updatedAt }),
+    fromRemote: (x) => ({ id: 'profile', regimen: x.regimen, customHours: num(x.custom_hours), baselineAt: x.baseline_at == null ? null : num(x.baseline_at), baselineDate: x.baseline_date ?? null, baselineHours: num(x.baseline_hours), baselineStreak: num(x.baseline_streak), baselineLongestHours: num(x.baseline_longest_hours), updatedAt: num(x.updated_at) }),
+  },
+  fasts: {
+    remote: 'fasts',
+    dexie: () => db.fasts,
+    toRemote: (r, uid) => ({ id: r.id, user_id: uid, start_at: r.startAt, end_at: r.endAt ?? null, tz: r.tz, goal_hours: r.goalHours, regimen: r.regimen, note: r.note ?? '', created_at: r.createdAt, updated_at: r.updatedAt, deleted: !!r.deleted }),
+    fromRemote: (x) => {
+      const row: any = { id: x.id, startAt: num(x.start_at), tz: x.tz, goalHours: num(x.goal_hours), regimen: x.regimen, note: x.note ?? '', createdAt: num(x.created_at), updatedAt: num(x.updated_at), deleted: !!x.deleted }
+      if (x.end_at != null) row.endAt = num(x.end_at) // absent = still running
+      return row
+    },
+  },
+  weights: {
+    remote: 'weights',
+    dexie: () => db.weights,
+    toRemote: (r, uid) => ({ id: r.id, user_id: uid, date: r.date, kg: r.kg, note: r.note ?? '', created_at: r.createdAt, updated_at: r.updatedAt, deleted: !!r.deleted }),
+    fromRemote: (x) => ({ id: x.id, date: x.date, kg: num(x.kg), note: x.note ?? '', createdAt: num(x.created_at), updatedAt: num(x.updated_at), deleted: !!x.deleted }),
+  },
 }
 
-const TABLE_ORDER: SyncTable[] = ['settings', 'accounts', 'categories', 'recurring', 'transactions', 'incomeSources', 'incomeOverrides', 'incomePayments', 'assets', 'wellbeing']
+const TABLE_ORDER: SyncTable[] = ['settings', 'accounts', 'categories', 'recurring', 'transactions', 'incomeSources', 'incomeOverrides', 'incomePayments', 'assets', 'wellbeing', 'fastProfile', 'fasts', 'weights']
 
 // --- Offline write queue (survives reloads / offline) ---
 const QUEUE_KEY = 'duit_sync_queue'

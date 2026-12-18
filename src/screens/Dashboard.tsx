@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   useAccounts,
   useCategories,
   useIncomeOverrides,
   useIncomePayments,
+  useFasts,
   useIncomeSources,
   useRecurring,
   useSettings,
@@ -22,8 +23,9 @@ import BudgetSheet from '../components/BudgetSheet'
 import GroundingSheet from '../components/GroundingSheet'
 import AssetsSheet from '../components/AssetsSheet'
 import WellbeingSheet from '../components/WellbeingSheet'
+import { PHASES, elapsedMs, fmtDuration, phaseIndexAt, runningFast } from '../lib/fasting'
 
-export default function Dashboard({ onScan }: { onScan: () => void }) {
+export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; onOpenFast?: () => void }) {
   const settings = useSettings()
   const wins = useWins()
   const [offset, setOffset] = useState(0)
@@ -70,6 +72,8 @@ export default function Dashboard({ onScan }: { onScan: () => void }) {
 
   return (
     <div className="px-5 pt-6 pb-16 safe-top">
+      <FastingChip onOpen={onOpenFast} />
+
       {/* Cycle switcher */}
       <div className="flex items-center justify-between mb-5">
         <button onClick={() => setOffset(offset - 1)} className="p-2 text-ink-400 hover:text-ink-100">
@@ -462,5 +466,36 @@ function BudgetBar({
         />
       </div>
     </div>
+  )
+}
+
+// While a fast is running, a one-line status at the top of Home that opens the Fast tab.
+function FastingChip({ onOpen }: { onOpen?: () => void }) {
+  const fasts = useFasts()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(t)
+  }, [])
+  const running = runningFast(fasts ?? [])
+  if (!running) return null
+  const ms = elapsedMs(running, now)
+  const pct = Math.min(ms / (running.goalHours * 3_600_000), 1)
+  return (
+    <button
+      onClick={onOpen}
+      className="w-full mb-4 rounded-2xl bg-ink-800/60 border border-ink-700 px-4 py-3 flex items-center gap-3 text-left"
+    >
+      <span className="h-2.5 w-2.5 rounded-full bg-brand-400 animate-pulse shrink-0" />
+      <div className="flex-1 min-w-0">
+        <div className="text-sm text-ink-100">
+          Fasting · <span className="font-semibold tabular-nums">{fmtDuration(ms)}</span>
+        </div>
+        <div className="text-xs text-ink-500 truncate">
+          {PHASES[phaseIndexAt(ms / 3_600_000)].name} · {Math.round(pct * 100)}% of {running.goalHours} h goal
+        </div>
+      </div>
+      <span className="text-xs text-brand-400">Open →</span>
+    </button>
   )
 }
