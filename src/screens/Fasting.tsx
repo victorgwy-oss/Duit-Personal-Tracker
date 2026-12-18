@@ -79,6 +79,7 @@ export default function FastingScreen() {
   const [weightOpen, setWeightOpen] = useState(false)
   const [editing, setEditing] = useState<Fast | null>(null)
   const [phasesOpen, setPhasesOpen] = useState(false)
+  const [confirmEnd, setConfirmEnd] = useState(false)
 
   const list = fasts ?? []
   const running = runningFast(list)
@@ -228,7 +229,7 @@ export default function FastingScreen() {
         )}
 
         <button
-          onClick={running ? onEnd : onStart}
+          onClick={running ? () => setConfirmEnd(true) : onStart}
           className={`mt-4 w-full py-4 rounded-2xl font-semibold text-lg active:scale-[0.99] transition ${
             running ? 'bg-ink-700 text-ink-100 border border-ink-600' : 'bg-brand-500 text-ink-950'
           }`}
@@ -399,6 +400,40 @@ export default function FastingScreen() {
         </div>
       )}
 
+      <Sheet open={confirmEnd && !!running} onClose={() => setConfirmEnd(false)} title="End your fast?">
+        {running && (
+          <div>
+            <div className="rounded-2xl bg-ink-800/60 border border-ink-700 p-4 text-center mb-4">
+              <div className="text-3xl font-bold text-ink-100 tabular-nums">{fmtDuration(elapsed)}</div>
+              <div className={`text-sm mt-1 ${goalDone ? 'text-good' : 'text-warn'}`}>
+                {goalDone
+                  ? `Goal of ${fmtHours(running.goalHours)} h reached 🎉`
+                  : `${fmtDuration(running.goalHours * H - elapsed)} short of your ${fmtHours(running.goalHours)} h goal`}
+              </div>
+              <div className="text-xs text-ink-500 mt-1">
+                {PHASES[phaseIdx].name} · started {fmtWhen(running.startAt)}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setConfirmEnd(false)}
+                className="py-3.5 rounded-2xl bg-ink-800 border border-ink-700 text-ink-100 font-semibold"
+              >
+                Keep fasting
+              </button>
+              <button
+                onClick={() => {
+                  setConfirmEnd(false)
+                  void onEnd()
+                }}
+                className="py-3.5 rounded-2xl bg-brand-500 text-ink-950 font-semibold"
+              >
+                End fast
+              </button>
+            </div>
+          </div>
+        )}
+      </Sheet>
       <RegimenSheet open={regimenOpen} onClose={() => setRegimenOpen(false)} profile={prof} running={running} />
       {switchoverOpen && <SwitchoverSheet profile={prof} onClose={() => setSwitchoverOpen(false)} />}
       {weightOpen && <WeightSheet weights={weights ?? []} onClose={() => setWeightOpen(false)} />}
