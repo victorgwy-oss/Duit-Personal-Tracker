@@ -28,6 +28,7 @@ export default function Sheet({ open, onClose, title, children, full }: SheetPro
 
   return (
     <div
+      data-sheet
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm"
       onClick={onClose}
     >
