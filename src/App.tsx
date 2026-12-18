@@ -82,7 +82,8 @@ export default function App() {
         {tab === 'settings' && <SettingsScreen />}
       </main>
 
-      {/* Floating actions: scan receipt + quick add */}
+      {/* Floating actions: scan receipt + quick add (money tabs only) */}
+      {tab !== 'fast' && (
       <div className="fixed bottom-24 left-1/2 -translate-x-1/2 w-full max-w-md flex justify-end pr-5 gap-3 z-30 pointer-events-none">
         <button
           onClick={() => setScanner(true)}
@@ -99,6 +100,7 @@ export default function App() {
           <PlusIcon width={26} height={26} />
         </button>
       </div>
+      )}
 
       <BottomNav tab={tab} setTab={setTab} />
 

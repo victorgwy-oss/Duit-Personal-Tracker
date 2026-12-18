@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Sheet from '../components/Sheet'
 import AmountField from '../components/AmountField'
 import Keypad, { applyAmountKey } from '../components/Keypad'
+import { PHASE_ICON_PATHS, PhaseIcon } from '../components/PhaseIcon'
 import { useFastProfile, useFasts, useWeights } from '../hooks/useData'
 import {
   addWeight,
@@ -176,7 +177,7 @@ export default function FastingScreen() {
 
       {/* Timer */}
       <div className="rounded-3xl bg-gradient-to-br from-ink-800 to-ink-900 border border-ink-800 p-5 mb-4">
-        <Ring progress={running ? hours / running.goalHours : 0} done={goalDone}>
+        <Ring goalHours={goalHours} hours={hours} active={!!running} done={goalDone}>
           {running ? (
             <>
               <div className="text-xs text-ink-400">{goalDone ? 'Goal reached' : 'Fasting'}</div>
@@ -186,7 +187,10 @@ export default function FastingScreen() {
                   ? `+${fmtDuration(elapsed - running.goalHours * H)} over goal`
                   : `${fmtDuration(running.goalHours * H - elapsed)} to go`}
               </div>
-              <div className="text-xs font-medium text-brand-400 mt-2 px-4">{PHASES[phaseIdx].name}</div>
+              <div className="text-xs font-medium text-brand-400 mt-2 px-6 flex items-center justify-center gap-1">
+                <PhaseIcon index={phaseIdx} size={14} />
+                {PHASES[phaseIdx].name}
+              </div>
             </>
           ) : inWindow && windowEnds != null ? (
             <>
@@ -237,7 +241,12 @@ export default function FastingScreen() {
       {running && (
         <div className="rounded-2xl bg-ink-800/60 border border-ink-700 p-4 mb-4">
           <div className="flex items-center justify-between gap-2 mb-1">
-            <span className="text-sm font-semibold text-ink-100">{PHASES[phaseIdx].name}</span>
+            <span className="text-sm font-semibold text-ink-100 flex items-center gap-2">
+              <span className="h-7 w-7 rounded-full bg-brand-500/15 text-brand-400 flex items-center justify-center shrink-0">
+                <PhaseIcon index={phaseIdx} size={16} />
+              </span>
+              {PHASES[phaseIdx].name}
+            </span>
             <EvidenceBadge e={PHASES[phaseIdx].evidence} />
           </div>
           <p className="text-sm text-ink-300">{PHASES[phaseIdx].summary}</p>
@@ -285,7 +294,10 @@ export default function FastingScreen() {
                       {state === 'done' ? '✓ ' : ''}
                       {end != null ? `${p.startHour}–${end} h` : `${p.startHour} h+`}
                     </span>
-                    <span className={`text-sm flex-1 ${state === 'next' || state === 'idle' ? 'text-ink-300' : 'text-ink-100'}`}>
+                    <span
+                      className={`text-sm flex-1 flex items-center gap-1.5 ${state === 'next' || state === 'idle' ? 'text-ink-300' : 'text-ink-100'}`}
+                    >
+                      <PhaseIcon index={i} size={14} className={state === 'now' ? 'text-brand-400' : 'text-ink-500'} />
                       {p.name}
                     </span>
                     {running && state === 'next' && (
@@ -401,27 +413,113 @@ export default function FastingScreen() {
   )
 }
 
-function Ring({ progress, done, children }: { progress: number; done: boolean; children: React.ReactNode }) {
-  const r = 92
-  const c = 2 * Math.PI * r
-  const p = Math.min(Math.max(progress, 0), 1)
+// The ring is a 300° gauge with the gap at the bottom, so the start and the goal never overlap.
+// Phase icons sit on the track where each phase begins; a knob rides the progress tip.
+const ARC_START = 210 // degrees clockwise from 12 o'clock
+const ARC_SWEEP = 300
+
+function Ring({
+  goalHours,
+  hours,
+  active,
+  done,
+  children,
+}: {
+  goalHours: number
+  hours: number
+  active: boolean
+  done: boolean
+  children: React.ReactNode
+}) {
+  const S = 252
+  const c = S / 2
+  const r = 106
+  const pt = (deg: number): [number, number] => {
+    const a = (deg * Math.PI) / 180
+    return [c + r * Math.sin(a), c - r * Math.cos(a)]
+  }
+  const [sx, sy] = pt(ARC_START)
+  const [ex, ey] = pt(ARC_START + ARC_SWEEP)
+  const arc = `M ${sx} ${sy} A ${r} ${r} 0 1 1 ${ex} ${ey}`
+  const p = active ? Math.min(Math.max(hours / goalHours, 0), 1) : 0
+  const current = active ? phaseIndexAt(hours) : -1
+
+  // Phase markers that fall within this goal; skip one that would crowd the previous marker.
+  const markers: { i: number; deg: number }[] = []
+  let prev = -Infinity
+  PHASES.forEach((ph, i) => {
+    if (ph.startHour > goalHours) return
+    const deg = ARC_START + (ARC_SWEEP * ph.startHour) / goalHours
+    if (deg - prev < 16) return
+    markers.push({ i, deg })
+    prev = deg
+  })
+
+  const icon = (i: number, x: number, y: number, size: number, cls: string) => (
+    <g transform={`translate(${x - size / 2} ${y - size / 2}) scale(${size / 24})`} className={cls}>
+      <path
+        d={PHASE_ICON_PATHS[i]}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={(1.7 * 24) / size}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </g>
+  )
+  const [kx, ky] = pt(ARC_START + ARC_SWEEP * p)
+
   return (
-    <div className="relative mx-auto" style={{ width: 216, height: 216 }}>
-      <svg viewBox="0 0 216 216" className="w-full h-full -rotate-90">
-        <circle cx="108" cy="108" r={r} fill="none" stroke="currentColor" strokeWidth="12" className="text-ink-800" />
-        <circle
-          cx="108"
-          cy="108"
-          r={r}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="12"
-          strokeLinecap="round"
-          className={done ? 'text-good' : 'text-brand-500'}
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - p)}
-          style={{ transition: 'stroke-dashoffset 1s linear' }}
-        />
+    <div className="relative mx-auto" style={{ width: S, height: S }}>
+      <svg viewBox={`0 0 ${S} ${S}`} className="w-full h-full">
+        <path d={arc} fill="none" stroke="currentColor" strokeWidth="14" strokeLinecap="round" className="text-ink-800" />
+        {p > 0 && (
+          <path
+            d={arc}
+            pathLength={100}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="14"
+            strokeLinecap="round"
+            strokeDasharray={`${p * 100} 100`}
+            className={done ? 'text-good' : 'text-brand-500'}
+            style={{ transition: 'stroke-dasharray 1s linear' }}
+          />
+        )}
+        {markers.map(({ i, deg }) => {
+          const [x, y] = pt(deg)
+          const reached = active && hours >= PHASES[i].startHour
+          return (
+            <g key={i}>
+              <circle cx={x} cy={y} r={12} fill="currentColor" className="text-ink-900" />
+              <circle
+                cx={x}
+                cy={y}
+                r={12}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                className={reached ? (done ? 'text-good' : 'text-brand-500') : 'text-ink-700'}
+              />
+              {icon(i, x, y, 14, reached ? 'text-ink-100' : 'text-ink-500')}
+            </g>
+          )
+        })}
+        {active && (
+          <g>
+            <circle cx={kx} cy={ky} r={19} fill="currentColor" className="text-ink-100" />
+            <circle
+              cx={kx}
+              cy={ky}
+              r={19}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+              className={done ? 'text-good' : 'text-brand-500'}
+            />
+            {icon(current, kx, ky, 20, 'text-ink-950')}
+          </g>
+        )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
     </div>
