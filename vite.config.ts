@@ -27,6 +27,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Fasting alerts (push + tap-to-open).
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

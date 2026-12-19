@@ -200,3 +200,14 @@ export interface WeightEntry {
   updatedAt: number
   deleted?: boolean
 }
+
+// Net worth at a month's end, recorded automatically so the history chart has
+// real numbers. id = calendar month "YYYY-MM"; the current month's row is
+// overwritten as values change, past months stay as they were.
+export interface NetWorthSnapshot {
+  id: string
+  netWorth: number
+  safetyNet: number
+  updatedAt: number
+  deleted?: boolean
+}

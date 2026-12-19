@@ -22,6 +22,7 @@ interface BackupFile {
     fasts?: unknown[]
     fastProfile?: unknown[]
     weights?: unknown[]
+    netWorthSnapshots?: unknown[]
   }
 }
 
@@ -40,6 +41,7 @@ export async function exportBackup(): Promise<void> {
     fasts,
     fastProfile,
     weights,
+    netWorthSnapshots,
   ] = await Promise.all([
     db.accounts.toArray(),
     db.categories.toArray(),
@@ -54,6 +56,7 @@ export async function exportBackup(): Promise<void> {
     db.fasts.toArray(),
     db.fastProfile.toArray(),
     db.weights.toArray(),
+    db.netWorthSnapshots.toArray(),
   ])
   const payload: BackupFile = {
     app: 'duit-finance',
@@ -73,6 +76,7 @@ export async function exportBackup(): Promise<void> {
       fasts,
       fastProfile,
       weights,
+      netWorthSnapshots,
     },
   }
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
@@ -101,6 +105,7 @@ export async function importBackup(file: File): Promise<{ transactions: number }
     [db.fasts, parsed.data.fasts],
     [db.fastProfile, parsed.data.fastProfile],
     [db.weights, parsed.data.weights],
+    [db.netWorthSnapshots, parsed.data.netWorthSnapshots],
   ]
   await db.transaction(
     'rw',
@@ -118,6 +123,7 @@ export async function importBackup(file: File): Promise<{ transactions: number }
       db.fasts,
       db.fastProfile,
       db.weights,
+      db.netWorthSnapshots,
     ],
     async () => {
       await db.accounts.clear()

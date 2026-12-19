@@ -19,6 +19,7 @@ export type SyncTable =
   | 'fasts'
   | 'fastProfile'
   | 'weights'
+  | 'netWorthSnapshots'
 
 // One row per user, keyed by user_id (no id column in the cloud).
 const SINGLETONS = new Set<SyncTable>(['settings', 'wellbeing', 'fastProfile'])
@@ -134,9 +135,15 @@ const TABLES: Record<SyncTable, TableConfig> = {
     toRemote: (r, uid) => ({ id: r.id, user_id: uid, date: r.date, kg: r.kg, note: r.note ?? '', created_at: r.createdAt, updated_at: r.updatedAt, deleted: !!r.deleted }),
     fromRemote: (x) => ({ id: x.id, date: x.date, kg: num(x.kg), note: x.note ?? '', createdAt: num(x.created_at), updatedAt: num(x.updated_at), deleted: !!x.deleted }),
   },
+  netWorthSnapshots: {
+    remote: 'net_worth_snapshots', // primary key (user_id, id); id = "YYYY-MM"
+    dexie: () => db.netWorthSnapshots,
+    toRemote: (r, uid) => ({ id: r.id, user_id: uid, net_worth: r.netWorth, safety_net: r.safetyNet, updated_at: r.updatedAt, deleted: !!r.deleted }),
+    fromRemote: (x) => ({ id: x.id, netWorth: num(x.net_worth), safetyNet: num(x.safety_net), updatedAt: num(x.updated_at), deleted: !!x.deleted }),
+  },
 }
 
-const TABLE_ORDER: SyncTable[] = ['settings', 'accounts', 'categories', 'recurring', 'transactions', 'incomeSources', 'incomeOverrides', 'incomePayments', 'assets', 'wellbeing', 'fastProfile', 'fasts', 'weights']
+const TABLE_ORDER: SyncTable[] = ['settings', 'accounts', 'categories', 'recurring', 'transactions', 'incomeSources', 'incomeOverrides', 'incomePayments', 'assets', 'wellbeing', 'fastProfile', 'fasts', 'weights', 'netWorthSnapshots']
 
 // --- Offline write queue (survives reloads / offline) ---
 const QUEUE_KEY = 'duit_sync_queue'

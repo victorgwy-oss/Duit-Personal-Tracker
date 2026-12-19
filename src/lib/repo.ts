@@ -19,7 +19,8 @@ import { overrideId } from './income'
 import { currentTimeZone } from './fasting'
 import { getCycle, shiftCycle } from './cycle'
 import { fromISO, todayISO } from './format'
-import { addDaysISO, assetValue } from './wins'
+import { addDaysISO, assetValue, summarizeWorth } from './wins'
+import { monthKeyOf } from './netWorthHistory'
 import { queuePush } from './sync'
 
 // All writes funnel through here so we can (a) stamp updatedAt, (b) soft-delete
@@ -305,6 +306,7 @@ export async function saveAsset(input: {
   }
   await db.assets.put(row)
   queuePush('assets', row)
+  void recordNetWorthSnapshot()
   return row
 }
 
@@ -315,6 +317,7 @@ export async function setAssetValue(id: string, value: number): Promise<void> {
   const row: Asset = { ...existing, amount: value, asOf: todayISO(), updatedAt: now() }
   await db.assets.put(row)
   queuePush('assets', row)
+  void recordNetWorthSnapshot()
 }
 
 export async function deleteAsset(id: string): Promise<void> {
@@ -323,6 +326,7 @@ export async function deleteAsset(id: string): Promise<void> {
   const row: Asset = { ...existing, deleted: true, updatedAt: now() }
   await db.assets.put(row)
   queuePush('assets', row)
+  void recordNetWorthSnapshot()
 }
 
 // ---- Wellbeing preferences ----
@@ -465,4 +469,28 @@ export async function deleteWeight(id: string): Promise<void> {
   const updated: WeightEntry = { ...existing, deleted: true, updatedAt: now() }
   await db.weights.put(updated)
   queuePush('weights', updated)
+}
+
+// ---- Net worth history ----
+
+// Save this month's net worth (overwriting earlier saves this month) so the
+// history chart has real numbers. Past months are never touched.
+export async function recordNetWorthSnapshot(): Promise<void> {
+  const assets = await db.assets.toArray()
+  const worth = summarizeWorth(assets)
+  if (!worth.hasAny) return
+  const id = monthKeyOf(todayISO())
+  const round = (n: number) => Math.round(n * 100) / 100
+  const existing = await db.netWorthSnapshots.get(id)
+  if (
+    existing &&
+    !existing.deleted &&
+    round(existing.netWorth) === round(worth.netWorth) &&
+    round(existing.safetyNet) === round(worth.safetyNet)
+  ) {
+    return
+  }
+  const row = { id, netWorth: round(worth.netWorth), safetyNet: round(worth.safetyNet), updatedAt: now() }
+  await db.netWorthSnapshots.put(row)
+  queuePush('netWorthSnapshots', row)
 }

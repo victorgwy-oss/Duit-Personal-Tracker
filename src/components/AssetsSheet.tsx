@@ -6,6 +6,7 @@ import { deleteAsset, saveAsset, setAssetValue } from '../lib/repo'
 import { arrangeAssets, assetValue, summarizeWorth } from '../lib/wins'
 import { formatMoney, formatShortDate } from '../lib/format'
 import type { Asset, AssetKind } from '../lib/types'
+import WorthChart from './WorthChart'
 
 const KINDS: { value: AssetKind; label: string; color: string; hint: string; placeholder: string }[] = [
   {
@@ -80,6 +81,8 @@ export default function AssetsSheet({ open, onClose }: { open: boolean; onClose:
           {worth.debts > 0 && <div>Owed: {formatMoney(worth.debts, currency)} (already subtracted)</div>}
         </div>
       </div>
+
+      <WorthChart currency={currency} />
 
       {grouped.length === 0 && (
         <p className="text-sm text-ink-400 mb-4">

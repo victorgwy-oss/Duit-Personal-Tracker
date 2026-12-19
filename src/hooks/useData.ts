@@ -12,6 +12,7 @@ import type {
   Fast,
   FastProfile,
   WeightEntry,
+  NetWorthSnapshot,
 } from '../lib/types'
 
 export function useAssets(): Asset[] | undefined {
@@ -110,4 +111,8 @@ export function useFastProfile(): FastProfile | undefined {
 
 export function useWeights(): WeightEntry[] | undefined {
   return useLiveQuery(() => db.weights.filter((w) => !w.deleted).toArray(), [])
+}
+
+export function useNetWorthSnapshots(): NetWorthSnapshot[] | undefined {
+  return useLiveQuery(() => db.netWorthSnapshots.filter((s) => !s.deleted).toArray(), [])
 }

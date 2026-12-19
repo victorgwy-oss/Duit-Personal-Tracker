@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { useSettings } from './hooks/useData'
 import { ensureIncomeSeeded } from './db'
 import { runAutoPost } from './lib/autopost'
+import { recordNetWorthSnapshot } from './lib/repo'
 import { isOnlineMode } from './lib/config'
 import { getSession, onAuthChange } from './lib/supabase'
 import { setUser, bootstrap, startAutoSync, whenInitialSyncDone } from './lib/sync'
@@ -23,7 +24,19 @@ type Tab = 'home' | 'txns' | 'analytics' | 'recurring' | 'fast' | 'settings'
 
 export default function App() {
   const settings = useSettings()
-  const [tab, setTab] = useState<Tab>('home')
+  // A tapped fasting alert opens the app at /?tab=fast.
+  const [tab, setTab] = useState<Tab>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'fast' ? 'fast' : 'home',
+  )
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('tab')) history.replaceState(null, '', '/')
+    if (!('serviceWorker' in navigator)) return
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type === 'open-tab' && e.data.tab === 'fast') setTab('fast')
+    }
+    navigator.serviceWorker.addEventListener('message', onMsg)
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg)
+  }, [])
   const [quickAdd, setQuickAdd] = useState(false)
   const [scanner, setScanner] = useState(false)
 
@@ -61,6 +74,7 @@ export default function App() {
       if (cancelled || !ok) return
       runAutoPost()
       ensureIncomeSeeded()
+      recordNetWorthSnapshot() // keeps this month's history point current (auto contributions too)
     })
     return () => {
       cancelled = true
