@@ -181,7 +181,12 @@ export default function FastingScreen() {
         <Ring goalHours={goalHours} hours={hours} active={!!running} done={goalDone}>
           {running ? (
             <>
-              <div className="text-xs text-ink-400">{goalDone ? 'Goal reached' : 'Fasting'}</div>
+              <div className="text-xs text-ink-400">
+                {goalDone ? 'Goal reached' : 'Elapsed'} ·{' '}
+                <span className={`font-semibold tabular-nums ${goalDone ? 'text-good' : 'text-ink-200'}`}>
+                  {Math.floor((hours / running.goalHours) * 100)}%
+                </span>
+              </div>
               <div className="text-4xl font-bold text-ink-100 tabular-nums mt-0.5">{fmtClock(elapsed)}</div>
               <div className="text-xs text-ink-400 mt-1">
                 {goalDone
