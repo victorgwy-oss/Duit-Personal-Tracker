@@ -62,3 +62,21 @@ export const ChartIcon = (p: P) => (
 export const TimerIcon = (p: P) => (
   <svg {...base(p)}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9.5 2h5M12 2v3" /></svg>
 )
+export const CardIcon = (p: P) => (
+  <svg {...base(p)}><rect x="2" y="5" width="20" height="14" rx="2.5" /><path d="M2 10h20M6 15h4" /></svg>
+)
+export const WalletIcon = (p: P) => (
+  <svg {...base(p)}><path d="M3 7a2 2 0 0 1 2-2h12v4" /><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z" /><path d="M16 14.5h.01" /></svg>
+)
+export const CalendarIcon = (p: P) => (
+  <svg {...base(p)}><rect x="3" y="4.5" width="18" height="16" rx="2.5" /><path d="M3 9.5h18M8 3v3M16 3v3" /></svg>
+)
+export const TrendUpIcon = (p: P) => (
+  <svg {...base(p)}><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></svg>
+)
+export const TargetIcon = (p: P) => (
+  <svg {...base(p)}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></svg>
+)
+export const PieIcon = (p: P) => (
+  <svg {...base(p)}><path d="M21 12A9 9 0 1 1 12 3v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>
+)

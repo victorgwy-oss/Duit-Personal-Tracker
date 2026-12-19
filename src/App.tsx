@@ -88,14 +88,14 @@ export default function App() {
       <div className="fixed bottom-24 left-1/2 -translate-x-1/2 w-full max-w-md flex justify-end pr-5 gap-3 z-30 pointer-events-none">
         <button
           onClick={() => setScanner(true)}
-          className="pointer-events-auto h-12 w-12 rounded-full bg-ink-800 border border-ink-700 text-brand-400 shadow-lg flex items-center justify-center active:scale-95 transition"
+          className="pointer-events-auto h-12 w-12 rounded-full bg-ink-800/90 backdrop-blur border border-white/10 text-brand-400 shadow-lg shadow-black/40 flex items-center justify-center active:scale-95 transition"
           aria-label="Scan receipt"
         >
           <CameraIcon width={22} height={22} />
         </button>
         <button
           onClick={() => setQuickAdd(true)}
-          className="pointer-events-auto h-14 w-14 rounded-full bg-brand-500 text-ink-950 shadow-xl shadow-brand-500/20 flex items-center justify-center active:scale-95 transition"
+          className="pointer-events-auto h-14 w-14 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-ink-950 shadow-xl shadow-brand-500/30 ring-1 ring-white/20 flex items-center justify-center active:scale-95 transition"
           aria-label="Add expense"
         >
           <PlusIcon width={26} height={26} />
@@ -121,19 +121,25 @@ export function BottomNav({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void 
     { id: 'settings', label: 'Settings', Icon: GearIcon },
   ]
   return (
-    <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-ink-900/95 backdrop-blur border-t border-ink-800 safe-bottom z-40">
-      <div className="grid grid-cols-6">
+    <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-ink-950/85 backdrop-blur-xl border-t border-white/[0.06] safe-bottom z-40">
+      <div className="grid grid-cols-6 px-1 pt-1.5 pb-1">
         {items.map(({ id, label, Icon }) => {
           const active = tab === id
           return (
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`flex flex-col items-center gap-1 py-3 text-[11px] transition ${
-                active ? 'text-brand-400' : 'text-ink-500'
+              className={`flex flex-col items-center gap-0.5 py-1.5 text-[11px] transition ${
+                active ? 'text-brand-400 font-medium' : 'text-ink-500'
               }`}
             >
-              <Icon width={22} height={22} />
+              <span
+                className={`h-8 w-12 rounded-full flex items-center justify-center transition ${
+                  active ? 'bg-brand-500/15' : ''
+                }`}
+              >
+                <Icon width={21} height={21} />
+              </span>
               {label}
             </button>
           )

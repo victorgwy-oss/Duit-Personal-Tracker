@@ -15,6 +15,9 @@ body,
 body {
   margin: 0;
   background: #0b1120;
+  /* A faint cyan glow at the top so the dark background has some depth. */
+  background-image: radial-gradient(900px 520px at 50% -180px, rgba(34, 211, 238, 0.09), transparent 70%);
+  background-repeat: no-repeat;
   color: #e2e8f0;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
@@ -36,6 +39,37 @@ input[type='number']::-webkit-inner-spin-button {
 }
 input[type='number'] {
   -moz-appearance: textfield;
+}
+
+@layer components {
+  /* The standard surface: soft gradient, hairline border, gentle shadow. */
+  .card {
+    @apply rounded-3xl border border-white/[0.06] bg-gradient-to-b from-ink-800/70 to-ink-900/80;
+    box-shadow: 0 12px 32px -16px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+  .chip-icon {
+    @apply flex items-center justify-center shrink-0 rounded-xl;
+  }
+  .rise {
+    animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
 }
 
 @layer utilities {
