@@ -7,6 +7,7 @@ import { CloseIcon, PieIcon, WalletIcon, ListIcon, ChartIcon } from '../componen
 import { EmptyState, ScreenHeader, SectionHeader, Segmented } from '../components/ui'
 import { tint } from '../lib/ui'
 import { TxnRow } from './Transactions'
+import WeeklyReviewSheet from '../components/WeeklyReview'
 import type { Account, Category, Transaction } from '../lib/types'
 
 const RANGES = [3, 6, 12] as const
@@ -22,6 +23,7 @@ export default function Analytics() {
   // Tapping a month's bar opens that month: its categories, then every transaction.
   const [monthKey, setMonthKey] = useState<string | null>(null)
   const [monthCat, setMonthCat] = useState<string | null>(null)
+  const [reviewOpen, setReviewOpen] = useState(false)
 
   const data = useMemo(() => {
     if (!settings || !txns || !categories || !accounts) return null
@@ -43,7 +45,18 @@ export default function Analytics() {
 
   return (
     <div className="px-5 pt-6 pb-16 safe-top">
-      <ScreenHeader title="Analytics" />
+      <ScreenHeader
+        title="Analytics"
+        right={
+          <button
+            onClick={() => setReviewOpen(true)}
+            className="px-3.5 py-2 rounded-full bg-violet-500/15 border border-violet-400/25 text-sm text-violet-200 font-medium mb-0.5 active:scale-95 transition"
+          >
+            🗓️ Weekly review
+          </button>
+        }
+      />
+      <WeeklyReviewSheet open={reviewOpen} initialStart={null} onClose={() => setReviewOpen(false)} />
 
       {/* Range filter */}
       <Segmented

@@ -32,6 +32,7 @@ import {
 } from '../components/icons'
 import { PhaseIcon } from '../components/PhaseIcon'
 import { SectionHeader } from '../components/ui'
+import WeeklyReviewSheet, { WeeklyReviewCard } from '../components/WeeklyReview'
 import IncomeSheet from '../components/IncomeSheet'
 import BudgetSheet from '../components/BudgetSheet'
 import GroundingSheet from '../components/GroundingSheet'
@@ -48,6 +49,7 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
   const [groundingOpen, setGroundingOpen] = useState(false)
   const [assetsOpen, setAssetsOpen] = useState(false)
   const [wellbeingOpen, setWellbeingOpen] = useState(false)
+  const [reviewWeek, setReviewWeek] = useState<string | null>(null)
 
   const cycle = useMemo(() => {
     if (!settings) return null
@@ -131,6 +133,8 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
           <ChevronRight width={18} height={18} />
         </button>
       </div>
+
+      {offset === 0 && <WeeklyReviewCard onOpen={setReviewWeek} />}
 
       {/* A gentle way in when money suddenly feels scary — instead of a bank app. */}
       <button
@@ -317,6 +321,7 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
       <AssetsSheet open={assetsOpen} onClose={() => setAssetsOpen(false)} />
       <WellbeingSheet open={wellbeingOpen} onClose={() => setWellbeingOpen(false)} />
       <BudgetSheet open={budgetOpen} onClose={() => setBudgetOpen(false)} />
+      <WeeklyReviewSheet open={reviewWeek != null} initialStart={reviewWeek} onClose={() => setReviewWeek(null)} />
     </div>
   )
 }
