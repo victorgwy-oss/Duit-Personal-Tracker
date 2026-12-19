@@ -4,7 +4,9 @@ import { saveSettings } from '../lib/repo'
 import { exportBackup, importBackup } from '../lib/backup'
 import { isOnlineMode, syncNow } from '../lib/sync'
 import { signOut } from '../lib/supabase'
-import { UploadIcon, DownloadIcon } from '../components/icons'
+import { UploadIcon, DownloadIcon, ChevronRight } from '../components/icons'
+import { ScreenHeader } from '../components/ui'
+import { tint } from '../lib/ui'
 import AmountField from '../components/AmountField'
 import ManageLists from './ManageLists'
 import ImportStatement from './ImportStatement'
@@ -58,51 +60,18 @@ export default function SettingsScreen() {
 
   return (
     <div className="px-5 pt-6 safe-top pb-8">
-      <div className="flex items-center justify-between mb-5">
-        <h1 className="text-2xl font-bold text-ink-100">Settings</h1>
-        {savedFlash && <span className="text-xs text-good">Saved ✓</span>}
-      </div>
+      <ScreenHeader title="Settings" right={savedFlash ? <span className="text-xs text-good pb-1.5">Saved ✓</span> : undefined} />
 
       <Section title="Wins & wellbeing">
-        <button
-          onClick={() => setAssetsOpen(true)}
-          className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-ink-800 border border-ink-700 text-left"
-        >
-          <span className="text-sm text-ink-300">Net worth & savings</span>
-          <span className="text-sm text-brand-400">Manage →</span>
-        </button>
-        <button
-          onClick={() => setWellbeingOpen(true)}
-          className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-ink-800 border border-ink-700 text-left"
-        >
-          <span className="text-sm text-ink-300">Just for me & reassurance</span>
-          <span className="text-sm text-brand-400">Set up →</span>
-        </button>
-        <button
-          onClick={() => setGroundingOpen(true)}
-          className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-ink-800 border border-ink-700 text-left"
-        >
-          <span className="text-sm text-ink-300">Feeling broke?</span>
-          <span className="text-sm text-brand-400">See what's true →</span>
-        </button>
+        <NavRow icon="📈" color="#34d399" label="Net worth & savings" onClick={() => setAssetsOpen(true)} />
+        <NavRow icon="💛" color="#f472b6" label="Just for me & reassurance" onClick={() => setWellbeingOpen(true)} />
+        <NavRow icon="🌿" color="#34d399" label="Feeling broke?" hint="See what's true" onClick={() => setGroundingOpen(true)} />
       </Section>
 
       <Section title="Money">
-        <button
-          onClick={() => setIncomeOpen(true)}
-          className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-ink-800 border border-ink-700 text-left"
-        >
-          <span className="text-sm text-ink-300">Income streams</span>
-          <span className="text-sm text-brand-400">Manage →</span>
-        </button>
-        <button
-          onClick={() => setBudgetOpen(true)}
-          className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-ink-800 border border-ink-700 text-left"
-        >
-          <span className="text-sm text-ink-300">Category budgets</span>
-          <span className="text-sm text-brand-400">Manage →</span>
-        </button>
-        <Row label="Savings target">
+        <NavRow icon="💼" color="#22d3ee" label="Income streams" onClick={() => setIncomeOpen(true)} />
+        <NavRow icon="🎯" color="#fbbf24" label="Category budgets" onClick={() => setBudgetOpen(true)} />
+        <Row icon="🐷" color="#f472b6" label="Savings target">
           <AmountField
             value={parseFloat(target || '0')}
             onChange={(n) => {
@@ -114,18 +83,18 @@ export default function SettingsScreen() {
             title="Savings target"
           />
         </Row>
-        <Row label="Cycle starts on">
+        <Row icon="📅" color="#818cf8" label="Cycle starts on">
           <select
             value={cycleStartDay}
             onChange={(e) => {
               setCycleStartDay(e.target.value)
               persist({ cycleStartDay: parseInt(e.target.value, 10) })
             }}
-            className="bg-ink-800 border border-ink-700 rounded-lg px-3 py-2 text-ink-100 text-sm"
+            className="bg-ink-800 border border-white/[0.08] rounded-xl px-3 py-2 text-ink-100 text-sm"
           >
             {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
               <option key={d} value={d}>
-                Day {d} {d === 1 ? '(calendar month)' : ''}
+                Day {d}{d === 1 ? ' · calendar' : ''}
               </option>
             ))}
           </select>
@@ -133,62 +102,69 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title="Categories & wallets">
-        <button
-          onClick={() => setManage(true)}
-          className="w-full text-left px-4 py-3 rounded-xl bg-ink-800 border border-ink-700 text-ink-200 text-sm"
-        >
-          Manage categories, budgets & wallets →
-        </button>
+        <NavRow icon="🗂️" color="#a855f7" label="Categories, budgets & wallets" onClick={() => setManage(true)} />
       </Section>
 
       <Section title="Import">
-        <button
-          onClick={() => setImportOpen(true)}
-          className="w-full text-left px-4 py-3 rounded-xl bg-ink-800 border border-ink-700 text-ink-200 text-sm"
-        >
-          Import a card / TouchNGo statement →
-        </button>
+        <NavRow icon="📄" color="#0ea5e9" label="Import a card / TouchNGo statement" onClick={() => setImportOpen(true)} />
       </Section>
 
       <Section title="Data & backup">
-        <div className="flex gap-2">
-          <button
-            onClick={exportBackup}
-            className="flex-1 py-3 rounded-xl bg-ink-800 border border-ink-700 text-ink-200 text-sm flex items-center justify-center gap-2"
-          >
-            <DownloadIcon width={18} height={18} /> Export
-          </button>
-          <button
-            onClick={() => fileRef.current?.click()}
-            className="flex-1 py-3 rounded-xl bg-ink-800 border border-ink-700 text-ink-200 text-sm flex items-center justify-center gap-2"
-          >
-            <UploadIcon width={18} height={18} /> Restore
-          </button>
-          <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={onImportFile} />
+        <div className="p-3">
+          <div className="flex gap-2">
+            <button
+              onClick={exportBackup}
+              className="flex-1 py-3 rounded-xl bg-brand-500/15 border border-brand-500/25 text-brand-400 text-sm font-medium flex items-center justify-center gap-2 active:scale-[0.98] transition"
+            >
+              <DownloadIcon width={18} height={18} /> Export
+            </button>
+            <button
+              onClick={() => fileRef.current?.click()}
+              className="flex-1 py-3 rounded-xl bg-ink-800 border border-white/[0.08] text-ink-200 text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition"
+            >
+              <UploadIcon width={18} height={18} /> Restore
+            </button>
+            <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={onImportFile} />
+          </div>
+          {importMsg && <p className="text-xs text-brand-400 mt-2">{importMsg}</p>}
+          <p className="text-xs text-ink-500 mt-2.5 px-0.5">
+            {isOnlineMode
+              ? 'Everything also syncs to your account. A backup file is a second copy you keep yourself.'
+              : 'Your data lives on this device. Export a backup regularly, or restore it on another device.'}
+          </p>
         </div>
-        {importMsg && <p className="text-xs text-brand-400 mt-2">{importMsg}</p>}
-        <p className="text-xs text-ink-500 mt-2">
-          Your data lives on this device. Export a backup regularly, or restore it on another device.
-        </p>
       </Section>
 
       <Section title="Sync">
-        <div className="px-4 py-3 rounded-xl bg-ink-800 border border-ink-700 text-sm">
-          <span className={isOnlineMode ? 'text-good' : 'text-ink-400'}>
-            {isOnlineMode ? '● Online sync active' : '○ Local-only mode'}
+        <div className="flex items-center gap-3 px-3.5 py-3">
+          <span
+            className={`chip-icon h-9 w-9 ${isOnlineMode ? 'bg-good/15 text-good' : 'bg-ink-800 text-ink-400'}`}
+          >
+            <span className={`h-2.5 w-2.5 rounded-full ${isOnlineMode ? 'bg-good animate-pulse' : 'bg-ink-500'}`} />
           </span>
-          <p className="text-xs text-ink-500 mt-1">
-            {isOnlineMode
-              ? 'Changes sync to your Supabase account across devices.'
-              : 'Add your Supabase keys to sync across devices and access online.'}
-          </p>
+          <span className="flex-1">
+            <span className={`block text-sm ${isOnlineMode ? 'text-ink-100' : 'text-ink-300'}`}>
+              {isOnlineMode ? 'Online sync active' : 'Local-only mode'}
+            </span>
+            <span className="block text-xs text-ink-500">
+              {isOnlineMode
+                ? 'Changes sync to your account across devices.'
+                : 'Add your Supabase keys to sync across devices and access online.'}
+            </span>
+          </span>
         </div>
         {isOnlineMode && (
-          <div className="flex gap-2">
-            <button onClick={() => syncNow()} className="flex-1 py-2.5 rounded-xl bg-ink-800 border border-ink-700 text-ink-200 text-sm">
+          <div className="flex gap-2 p-3">
+            <button
+              onClick={() => syncNow()}
+              className="flex-1 py-2.5 rounded-xl bg-ink-800 border border-white/[0.08] text-ink-200 text-sm active:scale-[0.98] transition"
+            >
               Sync now
             </button>
-            <button onClick={() => signOut()} className="flex-1 py-2.5 rounded-xl bg-ink-800 border border-ink-700 text-ink-400 text-sm">
+            <button
+              onClick={() => signOut()}
+              className="flex-1 py-2.5 rounded-xl bg-ink-800 border border-white/[0.08] text-ink-400 text-sm active:scale-[0.98] transition"
+            >
               Sign out
             </button>
           </div>
@@ -208,19 +184,53 @@ export default function SettingsScreen() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mb-6">
-      <h3 className="text-xs font-semibold text-ink-400 uppercase tracking-wide mb-2">{title}</h3>
-      <div className="space-y-2">{children}</div>
+    <section className="mb-6 rise">
+      <h3 className="text-[11px] font-semibold text-ink-500 uppercase tracking-wider mb-2 px-1">{title}</h3>
+      <div className="card !rounded-2xl divide-y divide-white/[0.05] overflow-hidden">{children}</div>
     </section>
   )
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function IconChip({ icon, color }: { icon: string; color: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-ink-800 border border-ink-700">
-      <span className="text-sm text-ink-300">{label}</span>
+    <span className="chip-icon h-9 w-9 text-base" style={{ backgroundColor: tint(color, 0.16) }}>
+      {icon}
+    </span>
+  )
+}
+
+function NavRow({
+  icon,
+  color,
+  label,
+  hint,
+  onClick,
+}: {
+  icon: string
+  color: string
+  label: string
+  hint?: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-white/[0.03] active:bg-white/[0.05] transition"
+    >
+      <IconChip icon={icon} color={color} />
+      <span className="flex-1 text-sm text-ink-100">{label}</span>
+      {hint && <span className="text-xs text-ink-500">{hint}</span>}
+      <ChevronRight width={18} height={18} className="text-ink-500 shrink-0" />
+    </button>
+  )
+}
+
+function Row({ icon, color, label, children }: { icon: string; color: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 px-3.5 py-2.5">
+      <IconChip icon={icon} color={color} />
+      <span className="flex-1 text-sm text-ink-100">{label}</span>
       {children}
     </div>
   )
 }
-

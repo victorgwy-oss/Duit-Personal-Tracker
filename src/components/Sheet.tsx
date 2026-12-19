@@ -29,11 +29,11 @@ export default function Sheet({ open, onClose, title, children, full }: SheetPro
   return (
     <div
       data-sheet
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sheet-fade"
       onClick={onClose}
     >
       <div
-        className={`w-full max-w-md rounded-t-3xl bg-ink-900 border-t border-x border-ink-800 shadow-2xl safe-bottom ${
+        className={`sheet-up w-full max-w-md rounded-t-[28px] bg-gradient-to-b from-ink-800 to-ink-900 border-t border-x border-white/[0.07] shadow-2xl shadow-black/60 safe-bottom ${
           full ? 'h-[92vh]' : 'max-h-[92vh]'
         } flex flex-col`}
         onClick={(e) => e.stopPropagation()}

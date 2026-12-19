@@ -31,6 +31,7 @@ import {
   WalletIcon,
 } from '../components/icons'
 import { PhaseIcon } from '../components/PhaseIcon'
+import { SectionHeader } from '../components/ui'
 import IncomeSheet from '../components/IncomeSheet'
 import BudgetSheet from '../components/BudgetSheet'
 import GroundingSheet from '../components/GroundingSheet'
@@ -316,18 +317,6 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
       <AssetsSheet open={assetsOpen} onClose={() => setAssetsOpen(false)} />
       <WellbeingSheet open={wellbeingOpen} onClose={() => setWellbeingOpen(false)} />
       <BudgetSheet open={budgetOpen} onClose={() => setBudgetOpen(false)} />
-    </div>
-  )
-}
-
-function SectionHeader({ icon, title, action }: { icon: React.ReactNode; title: string; action?: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between mb-2.5 px-1">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-200">
-        <span className="text-brand-400">{icon}</span>
-        {title}
-      </h3>
-      {action}
     </div>
   )
 }

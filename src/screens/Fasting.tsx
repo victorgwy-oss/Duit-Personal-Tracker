@@ -3,6 +3,7 @@ import Sheet from '../components/Sheet'
 import AmountField from '../components/AmountField'
 import Keypad, { applyAmountKey } from '../components/Keypad'
 import { PHASE_ICON_PATHS, PhaseIcon } from '../components/PhaseIcon'
+import { ScreenHeader, SectionHeader } from '../components/ui'
 import { useFastProfile, useFasts, useWeights } from '../hooks/useData'
 import {
   addWeight,
@@ -153,15 +154,17 @@ export default function FastingScreen() {
 
   return (
     <div className="px-5 pt-6 pb-16 safe-top">
-      <div className="flex items-center justify-between mb-5">
-        <h1 className="text-2xl font-bold text-ink-100">Fast</h1>
-        <button
-          onClick={() => setRegimenOpen(true)}
-          className="px-3 py-1.5 rounded-full bg-ink-800 border border-ink-700 text-sm text-ink-200"
-        >
-          {regimenLabel(running ? running.regimen : prof.regimen)} · {fmtHours(goalHours)} h ▾
-        </button>
-      </div>
+      <ScreenHeader
+        title="Fast"
+        right={
+          <button
+            onClick={() => setRegimenOpen(true)}
+            className="px-3.5 py-2 rounded-full bg-ink-800/70 border border-white/[0.08] text-sm text-ink-100 font-medium mb-0.5 active:scale-95 transition"
+          >
+            {regimenLabel(running ? running.regimen : prof.regimen)} · {fmtHours(goalHours)} h ▾
+          </button>
+        }
+      />
 
       {prof.baselineAt == null && (
         <button
@@ -177,7 +180,12 @@ export default function FastingScreen() {
       )}
 
       {/* Timer */}
-      <div className="rounded-3xl bg-gradient-to-br from-ink-800 to-ink-900 border border-ink-800 p-5 mb-4">
+      <div className="relative overflow-hidden card p-5 mb-4 rise">
+        <span
+          className={`pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 h-56 w-56 rounded-full blur-3xl ${
+            goalDone ? 'bg-good/15' : running ? 'bg-brand-500/15' : 'bg-brand-500/[0.06]'
+          }`}
+        />
         <Ring goalHours={goalHours} hours={hours} active={!!running} done={goalDone}>
           {running ? (
             <>
@@ -217,11 +225,11 @@ export default function FastingScreen() {
 
         {running && (
           <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-            <button onClick={() => setEditing(running)} className="rounded-xl bg-ink-800/80 py-2">
+            <button onClick={() => setEditing(running)} className="relative rounded-2xl bg-ink-950/40 border border-white/[0.05] py-2.5">
               <div className="text-[11px] text-ink-500">Started · edit</div>
               <div className="text-sm text-ink-100">{fmtWhen(running.startAt)}</div>
             </button>
-            <div className="rounded-xl bg-ink-800/80 py-2">
+            <div className="relative rounded-2xl bg-ink-950/40 border border-white/[0.05] py-2.5">
               <div className="text-[11px] text-ink-500">Goal at</div>
               <div className="text-sm text-ink-100">{fmtWhen(running.startAt + running.goalHours * H)}</div>
             </div>
@@ -235,8 +243,10 @@ export default function FastingScreen() {
 
         <button
           onClick={running ? () => setConfirmEnd(true) : onStart}
-          className={`mt-4 w-full py-4 rounded-2xl font-semibold text-lg active:scale-[0.99] transition ${
-            running ? 'bg-ink-700 text-ink-100 border border-ink-600' : 'bg-brand-500 text-ink-950'
+          className={`relative mt-4 w-full py-4 rounded-2xl font-semibold text-lg active:scale-[0.99] transition ${
+            running
+              ? 'bg-ink-800 text-ink-100 border border-white/10'
+              : 'bg-gradient-to-b from-brand-400 to-brand-500 text-ink-950 shadow-lg shadow-brand-500/25'
           }`}
         >
           {running ? 'End fast' : `Start ${fmtHours(defaultGoal)} h fast`}
@@ -245,7 +255,7 @@ export default function FastingScreen() {
 
       {/* Current phase */}
       {running && (
-        <div className="rounded-2xl bg-ink-800/60 border border-ink-700 p-4 mb-4">
+        <div className="card !rounded-2xl p-4 mb-4 rise">
           <div className="flex items-center justify-between gap-2 mb-1">
             <span className="text-sm font-semibold text-ink-100 flex items-center gap-2">
               <span className="h-7 w-7 rounded-full bg-brand-500/15 text-brand-400 flex items-center justify-center shrink-0">
@@ -327,7 +337,7 @@ export default function FastingScreen() {
 
       {/* Stats */}
       <section className="mb-6">
-        <h3 className="text-sm font-semibold text-ink-300 mb-3">Your record</h3>
+        <SectionHeader title="Your record" />
         <div className="grid grid-cols-2 gap-2">
           <Stat label="Current streak" value={`${stats.streak.toLocaleString('en-MY')} days`} />
           <Stat label="Longest fast" value={`${fmtHours(stats.longestHours)} h`} />
@@ -352,11 +362,11 @@ export default function FastingScreen() {
 
       {/* History */}
       <section className="mb-4">
-        <h3 className="text-sm font-semibold text-ink-300 mb-3">History</h3>
+        <SectionHeader title="History" />
         {history.length === 0 ? (
           <p className="text-sm text-ink-500 text-center py-6">Your fasts will show up here.</p>
         ) : (
-          <div className="space-y-1">
+          <div className="card !rounded-2xl px-1.5 py-1 divide-y divide-white/[0.04]">
             {history.map((f) => {
               const dur = elapsedMs(f, now)
               const met = dur >= f.goalHours * H
@@ -364,10 +374,10 @@ export default function FastingScreen() {
                 <button
                   key={f.id}
                   onClick={() => setEditing(f)}
-                  className="w-full flex items-center gap-3 py-2.5 px-2 rounded-xl hover:bg-ink-800/60 text-left"
+                  className="w-full flex items-center gap-3 py-3 px-2 rounded-xl hover:bg-white/[0.03] active:bg-white/[0.05] transition text-left"
                 >
                   <span
-                    className={`h-9 w-9 rounded-full flex items-center justify-center text-sm shrink-0 ${
+                    className={`h-10 w-10 rounded-xl flex items-center justify-center text-sm shrink-0 ${
                       f.endAt == null ? 'bg-brand-500/20 text-brand-400' : met ? 'bg-good/15 text-good' : 'bg-ink-800 text-ink-400'
                     }`}
                   >
@@ -389,7 +399,7 @@ export default function FastingScreen() {
       </section>
 
       {toast && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 w-[calc(100%-2.5rem)] max-w-sm z-50 rounded-xl bg-ink-700 border border-ink-600 shadow-xl px-4 py-3 flex items-center gap-3">
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 w-[calc(100%-2.5rem)] max-w-sm z-50 rounded-2xl bg-ink-800/95 backdrop-blur border border-white/10 shadow-2xl shadow-black/50 px-4 py-3 flex items-center gap-3">
           <span className="flex-1 text-sm text-ink-100">{toast.text}</span>
           {toast.action && (
             <button
@@ -574,7 +584,7 @@ function EvidenceBadge({ e }: { e: Evidence }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-ink-800/60 border border-ink-700 px-3 py-2.5">
+    <div className="rounded-2xl border border-white/[0.06] bg-gradient-to-b from-ink-800/70 to-ink-900/80 px-3.5 py-3">
       <div className="text-[11px] text-ink-500">{label}</div>
       <div className="text-base font-semibold text-ink-100 tabular-nums mt-0.5">{value}</div>
     </div>
@@ -820,7 +830,7 @@ function WeightCard({ weights, onOpen }: { weights: WeightEntry[]; onOpen: () =>
   const points = sorted.slice(-30)
 
   return (
-    <button onClick={onOpen} className="w-full text-left rounded-2xl bg-ink-800/60 border border-ink-700 p-4 mb-6">
+    <button onClick={onOpen} className="w-full text-left card !rounded-2xl p-4 mb-6 active:scale-[0.99] transition">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-xs text-ink-400">Weight</div>

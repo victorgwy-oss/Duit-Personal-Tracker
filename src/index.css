@@ -66,8 +66,28 @@ input[type='number'] {
   }
 }
 
+.sheet-fade {
+  animation: sheet-fade 0.2s ease-out both;
+}
+.sheet-up {
+  animation: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0.6;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .rise {
+  .rise,
+  .sheet-fade,
+  .sheet-up {
     animation: none;
   }
 }

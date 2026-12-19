@@ -9,6 +9,9 @@ import Sheet from '../components/Sheet'
 import AmountField from '../components/AmountField'
 import { CheckIcon, CloseIcon } from '../components/icons'
 import type { Cadence, RecurringMode, RecurringRule } from '../lib/types'
+import { ScreenHeader, SectionHeader } from '../components/ui'
+import { RepeatIcon } from '../components/icons'
+import { tint } from '../lib/ui'
 
 export default function RecurringScreen() {
   const rules = useRecurring()
@@ -16,6 +19,8 @@ export default function RecurringScreen() {
   const [editing, setEditing] = useState<RecurringRule | 'new' | null>(null)
   const [pending, setPending] = useState<PendingConfirm[]>([])
   const currency = settings?.currency ?? 'RM'
+  const cats = useCategories()
+  const catById = useMemo(() => new Map((cats ?? []).map((c) => [c.id, c])), [cats])
 
   const activeRules = (rules ?? []).filter((r) => r.active)
   const monthlyTotal = monthlyCommitment(rules ?? [])
@@ -41,19 +46,25 @@ export default function RecurringScreen() {
 
   return (
     <div className="px-5 pt-6 safe-top">
-      <h1 className="text-2xl font-bold text-ink-100 mb-1">Recurring</h1>
-      <p className="text-sm text-ink-400 mb-5">
+      <ScreenHeader title="Recurring" />
+      <p className="text-sm text-ink-400 -mt-3 mb-5 px-0.5">
         Set these once — insurance, subscriptions, bills. They post themselves each month, even when the app is closed.
       </p>
 
       {/* Fixed cost per month: what you're committed to before any spending */}
       {activeRules.length > 0 && (
-        <div className="rounded-2xl bg-gradient-to-br from-ink-800 to-ink-900 border border-ink-800 p-4 mb-5">
-          <div className="text-xs text-ink-400">Fixed cost every month</div>
-          <div className="text-3xl font-bold text-ink-100 tabular-nums mt-0.5">
+        <div className="relative overflow-hidden rounded-3xl border border-brand-500/20 bg-gradient-to-br from-brand-500/20 via-ink-800/60 to-ink-900 p-5 mb-5 shadow-[0_16px_40px_-20px_rgba(34,211,238,0.35)] rise">
+          <span className="pointer-events-none absolute -top-14 -right-10 h-40 w-40 rounded-full bg-brand-500/20 blur-3xl" />
+          <div className="relative flex items-center gap-2 text-sm text-ink-200">
+            <span className="chip-icon h-8 w-8 bg-brand-500/20 text-brand-400">
+              <RepeatIcon width={16} height={16} />
+            </span>
+            Fixed cost every month
+          </div>
+          <div className="relative text-[32px] leading-tight font-bold text-white tabular-nums mt-2">
             {formatMoney(monthlyTotal, currency)}
           </div>
-          <div className="text-xs text-ink-500 mt-0.5">
+          <div className="relative text-xs text-ink-400 mt-1">
             {activeRules.length} recurring charge{activeRules.length > 1 ? 's' : ''}
             {hasNonMonthly ? ' · weekly & yearly averaged to a monthly figure' : ' · due even if you spend nothing else'}
           </div>
@@ -63,10 +74,10 @@ export default function RecurringScreen() {
       {/* Review tray for confirm-mode rules */}
       {pending.length > 0 && (
         <section className="mb-6">
-          <h3 className="text-sm font-semibold text-warn mb-2">Waiting for your OK</h3>
+          <SectionHeader title={<span className="text-warn">Waiting for your OK</span>} />
           <div className="space-y-2">
             {pending.map((p) => (
-              <div key={p.rule.id} className="bg-warn/10 border border-warn/30 rounded-xl p-3">
+              <div key={p.rule.id} className="bg-warn/10 border border-warn/25 rounded-2xl p-3.5">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-ink-100 font-medium">{p.rule.name}</span>
                   <span className="text-sm text-ink-100 tabular-nums">{formatMoney(p.total, currency)}</span>
@@ -80,7 +91,7 @@ export default function RecurringScreen() {
                       await confirmPending(p.rule, p.dates)
                       refreshPending()
                     }}
-                    className="flex-1 py-2 rounded-lg bg-good/20 text-good text-sm flex items-center justify-center gap-1"
+                    className="flex-1 py-2.5 rounded-xl bg-good/20 text-good text-sm font-medium flex items-center justify-center gap-1"
                   >
                     <CheckIcon width={16} height={16} /> Add {p.dates.length > 1 ? 'all' : ''}
                   </button>
@@ -89,7 +100,7 @@ export default function RecurringScreen() {
                       for (const d of p.dates) await skipPending(p.rule, d)
                       refreshPending()
                     }}
-                    className="flex-1 py-2 rounded-lg bg-ink-800 text-ink-400 text-sm flex items-center justify-center gap-1"
+                    className="flex-1 py-2.5 rounded-xl bg-ink-800 text-ink-400 text-sm flex items-center justify-center gap-1"
                   >
                     <CloseIcon width={16} height={16} /> Skip
                   </button>
@@ -100,16 +111,24 @@ export default function RecurringScreen() {
         </section>
       )}
 
-      <div className="space-y-2 mb-4">
+      {activeRules.length > 0 && <SectionHeader title="Your charges" />}
+      <div className="card !rounded-2xl px-1.5 py-1 divide-y divide-white/[0.04] mb-4 empty:hidden">
         {activeRules.map((r) => {
           const total = r.endDate ? occurrencesInRange(r, r.startDate, r.endDate).length : 0
           const paid = total > 0 ? Math.min(paidByRule.get(r.id) ?? 0, total) : 0
+          const cat = catById.get(r.categoryId)
           return (
             <button
               key={r.id}
               onClick={() => setEditing(r)}
-              className="w-full flex items-center gap-3 px-3 py-3 rounded-xl bg-ink-800 border border-ink-700 text-left"
+              className="w-full flex items-center gap-3 px-2 py-3 rounded-xl hover:bg-white/[0.03] active:bg-white/[0.05] transition text-left"
             >
+              <span
+                className="h-10 w-10 rounded-xl bg-ink-800 flex items-center justify-center text-lg shrink-0"
+                style={cat ? { backgroundColor: tint(cat.color, 0.16) } : undefined}
+              >
+                {cat?.icon ?? '🔁'}
+              </span>
               <div className="flex-1 min-w-0">
                 <div className="text-sm text-ink-100 font-medium">{r.name}</div>
                 <div className="text-xs text-ink-500">
@@ -126,9 +145,9 @@ export default function RecurringScreen() {
                     ))}
                 </div>
                 {r.endDate && total > 0 && (
-                  <div className="mt-1.5 h-1 rounded-full bg-ink-700 overflow-hidden">
+                  <div className="mt-1.5 h-1.5 rounded-full bg-ink-800 overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${hasEnded(r) ? 'bg-ink-500' : 'bg-brand-500'}`}
+                      className={`h-full rounded-full ${hasEnded(r) ? 'bg-ink-500' : 'bg-gradient-to-r from-brand-600 to-brand-400'}`}
                       style={{ width: `${(paid / total) * 100}%` }}
                     />
                   </div>
@@ -149,7 +168,7 @@ export default function RecurringScreen() {
 
       <button
         onClick={() => setEditing('new')}
-        className="w-full py-3 rounded-xl border border-dashed border-ink-600 text-ink-300 text-sm"
+        className="w-full py-3.5 rounded-2xl border border-dashed border-brand-500/40 bg-brand-500/[0.04] text-brand-400 text-sm font-medium"
       >
         + Add recurring charge
       </button>

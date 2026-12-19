@@ -12,6 +12,8 @@ import { winsBetween, type Win } from '../lib/wins'
 import type { Account, Category, Transaction } from '../lib/types'
 import { CloseIcon, ChevronLeft, ChevronRight } from '../components/icons'
 import EditTransaction from './EditTransaction'
+import { EmptyState, ScreenHeader, Segmented } from '../components/ui'
+import { tint } from '../lib/ui'
 
 interface DayGroup {
   date: string
@@ -75,21 +77,17 @@ export default function TransactionsScreen() {
 
   return (
     <div className="px-5 pt-6 safe-top">
-      <h1 className="text-2xl font-bold text-ink-100 mb-4">Activity</h1>
+      <ScreenHeader title="Activity" />
 
-      <div className="flex gap-2 mb-4">
-        {(['list', 'calendar'] as const).map((v) => (
-          <button
-            key={v}
-            onClick={() => setView(v)}
-            className={`flex-1 py-2 rounded-lg text-sm capitalize ${
-              view === v ? 'bg-brand-500 text-ink-950 font-medium' : 'bg-ink-800 text-ink-300'
-            }`}
-          >
-            {v}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        className="mb-4"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'list', label: 'List' },
+          { value: 'calendar', label: 'Calendar' },
+        ]}
+      />
 
       {view === 'list' ? (
         <>
@@ -102,21 +100,17 @@ export default function TransactionsScreen() {
           />
 
           {grouped.length === 0 && (
-            <div className="text-center text-ink-500 py-16">
-              <p className="text-4xl mb-3">🧾</p>
-              <p>No expenses yet.</p>
-              <p className="text-sm mt-1">Tap the + button to log your first one.</p>
-            </div>
+            <EmptyState icon="🧾" title="No expenses yet" hint="Tap the + button to log your first one." />
           )}
 
           <div className="space-y-6">
             {grouped.map((g) => (
               <div key={g.date}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-medium text-ink-400">{formatDayLabel(g.date)}</span>
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <span className="text-xs font-semibold text-ink-300">{formatDayLabel(g.date)}</span>
                   <DayTotals spent={g.items.length > 0 ? g.total : null} income={g.income} currency={currency} />
                 </div>
-                <div className="space-y-1">
+                <div className="card !rounded-2xl px-1.5 py-1 divide-y divide-white/[0.04]">
                   {g.wins.map((w) => (
                     <WinRow key={w.id} w={w} currency={currency} />
                   ))}
@@ -161,11 +155,11 @@ function DayTotals({ spent, income, currency }: { spent: number | null; income: 
 }
 
 // Money in, or an automatic investment — shown in green, never needs editing.
-function WinRow({ w, currency }: { w: Win; currency: string }) {
+export function WinRow({ w, currency }: { w: Win; currency: string }) {
   const sameAsStream = w.title === w.subtitle
   return (
-    <div className="w-full flex items-center gap-3 py-2.5 px-2 rounded-xl">
-      <span className="h-9 w-9 rounded-full bg-good/15 flex items-center justify-center text-lg shrink-0">
+    <div className="w-full flex items-center gap-3 py-3 px-2">
+      <span className="h-10 w-10 rounded-xl bg-good/15 flex items-center justify-center text-lg shrink-0">
         {w.kind === 'payment' ? '💼' : '📈'}
       </span>
       <div className="flex-1 min-w-0">
@@ -179,7 +173,7 @@ function WinRow({ w, currency }: { w: Win; currency: string }) {
   )
 }
 
-function TxnRow({
+export function TxnRow({
   t,
   categoryMap,
   accountMap,
@@ -197,9 +191,12 @@ function TxnRow({
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center gap-3 py-2.5 px-2 rounded-xl hover:bg-ink-800/60 transition text-left"
+      className="w-full flex items-center gap-3 py-3 px-2 rounded-xl hover:bg-white/[0.03] active:bg-white/[0.05] transition text-left"
     >
-      <span className="h-9 w-9 rounded-full bg-ink-800 flex items-center justify-center text-lg shrink-0">
+      <span
+        className="h-10 w-10 rounded-xl bg-ink-800 flex items-center justify-center text-lg shrink-0"
+        style={cat ? { backgroundColor: tint(cat.color, 0.16) } : undefined}
+      >
         {cat?.icon ?? '❓'}
       </span>
       <div className="flex-1 min-w-0">
@@ -306,21 +303,29 @@ function CalendarView({
   return (
     <div className="pb-24">
       {/* Month switcher */}
-      <div className="flex items-center justify-between mb-3">
-        <button onClick={() => goMonth(-1)} className="p-2 text-ink-400 hover:text-ink-100">
-          <ChevronLeft width={20} height={20} />
+      <div className="flex items-center gap-2 mb-4">
+        <button
+          onClick={() => goMonth(-1)}
+          className="h-10 w-10 rounded-full bg-ink-800/70 border border-white/[0.06] text-ink-300 flex items-center justify-center active:scale-95 transition"
+          aria-label="Previous month"
+        >
+          <ChevronLeft width={18} height={18} />
         </button>
-        <div className="text-center">
-          <div className="text-sm font-medium text-ink-200">
+        <div className="flex-1 h-12 rounded-2xl bg-ink-800/50 border border-white/[0.06] flex flex-col items-center justify-center text-center">
+          <div className="text-sm font-semibold text-ink-100 leading-tight">
             {ref.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </div>
-          <div className="text-xs text-ink-500 tabular-nums">
+          <div className="text-[11px] text-ink-500 tabular-nums">
             {monthIn > 0 && <span className="text-good">+{formatMoney(monthIn, currency)} in · </span>}
             {formatMoney(monthTotal, currency)} spent
           </div>
         </div>
-        <button onClick={() => goMonth(1)} className="p-2 text-ink-400 hover:text-ink-100">
-          <ChevronRight width={20} height={20} />
+        <button
+          onClick={() => goMonth(1)}
+          className="h-10 w-10 rounded-full bg-ink-800/70 border border-white/[0.06] text-ink-300 flex items-center justify-center active:scale-95 transition"
+          aria-label="Next month"
+        >
+          <ChevronRight width={18} height={18} />
         </button>
       </div>
 
@@ -345,11 +350,11 @@ function CalendarView({
             <button
               key={i}
               onClick={() => setSelected(dISO)}
-              className={`min-h-[2.9rem] rounded-lg p-1 flex flex-col justify-between transition ${
+              className={`min-h-[2.9rem] rounded-xl p-1 flex flex-col justify-between transition ${
                 isSelected
-                  ? 'bg-brand-500/20 ring-1 ring-brand-500'
+                  ? 'bg-brand-500/20 ring-1 ring-brand-400'
                   : total != null
-                    ? 'bg-ink-800/70'
+                    ? 'bg-ink-800/80 border border-white/[0.05]'
                     : 'bg-ink-800/25'
               }`}
             >
@@ -375,14 +380,14 @@ function CalendarView({
 
       {/* Selected day's activity */}
       <div className="mt-5">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-ink-200">{formatDayLabel(selected)}</span>
+        <div className="flex items-center justify-between mb-2 px-1">
+          <span className="text-sm font-semibold text-ink-200">{formatDayLabel(selected)}</span>
           <DayTotals spent={dayTxns.length > 0 ? selectedTotal : null} income={dayIn} currency={currency} />
         </div>
         {dayTxns.length === 0 && dayWins.length === 0 ? (
           <p className="text-sm text-ink-500 py-6 text-center">No activity on this day.</p>
         ) : (
-          <div className="space-y-1">
+          <div className="card !rounded-2xl px-1.5 py-1 divide-y divide-white/[0.04]">
             {dayWins.map((w) => (
               <WinRow key={w.id} w={w} currency={currency} />
             ))}
@@ -505,7 +510,7 @@ function SearchBox({
 
   return (
     <div ref={boxRef} className="relative mb-5">
-      <div className="flex items-center bg-ink-800 border border-ink-700 rounded-xl px-4 py-2.5 focus-within:border-brand-500">
+      <div className="flex items-center bg-ink-800/60 border border-white/[0.08] rounded-2xl px-4 py-3 focus-within:border-brand-500/70 transition">
         <input
           value={value}
           onChange={(e) => {
@@ -535,7 +540,7 @@ function SearchBox({
       </div>
 
       {showDropdown && (
-        <div className="absolute z-20 mt-1 w-full rounded-xl bg-ink-800 border border-ink-700 shadow-xl overflow-hidden">
+        <div className="absolute z-20 mt-1 w-full rounded-2xl bg-ink-800 border border-white/[0.08] shadow-2xl shadow-black/50 overflow-hidden">
           {!value.trim() && (
             <div className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-ink-500">Tap to filter</div>
           )}
