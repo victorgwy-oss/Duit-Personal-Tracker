@@ -32,15 +32,18 @@ import { lastDayOfMonth, monthKeyOf } from './netWorthHistory'
 
 const HOUR = 3_600_000
 
+// Tuned so a fully consistent player reaches level 50 in about 18–20 months
+// (80 XP a perfect day plus monthly and yearly wins ≈ 34,000 XP a year). The
+// carried-over streak is a head start only, so it stays small.
 export const XP = {
-  fastGoal: 10,
-  stepGoal: 5,
-  kcalGoal: 5,
-  savingsMonth: 50,
-  budgetMonth: 10,
-  treatMonth: 10,
-  yearSteady: 200,
-  yearStretch: 200,
+  fastGoal: 40,
+  stepGoal: 20,
+  kcalGoal: 20,
+  savingsMonth: 200,
+  budgetMonth: 40,
+  treatMonth: 40,
+  yearSteady: 800,
+  yearStretch: 800,
   veteranPerDay: 2,
 }
 
