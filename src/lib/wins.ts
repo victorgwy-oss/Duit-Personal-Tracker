@@ -9,6 +9,7 @@ import type {
   IncomePayment,
   IncomeSource,
   RecurringRule,
+  Settings,
   Transaction,
 } from './types'
 import { occurrencesInRange } from './recurring'
@@ -69,6 +70,16 @@ export interface WorthSummary {
 export function inSafetyNet(a: Asset): boolean {
   if (a.kind === 'savings') return !a.outOfSafetyNet
   return (a.kind === 'investment' || a.kind === 'shares') && !!a.inSafetyNet
+}
+
+// The savings target a month is judged against: the one set for that month
+// (or the latest earlier change), not today's.
+export function savingsTargetFor(s: Pick<Settings, 'savingsTarget' | 'savingsTargets'>, cycleKey: string): number {
+  const h = s.savingsTargets
+  if (!h) return s.savingsTarget
+  let best: string | null = null
+  for (const k of Object.keys(h)) if (k <= cycleKey && (best == null || k > best)) best = k
+  return best == null ? s.savingsTarget : h[best]
 }
 
 export function summarizeWorth(assets: Asset[], today: string = todayISO()): WorthSummary {

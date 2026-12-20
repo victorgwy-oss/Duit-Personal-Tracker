@@ -23,7 +23,7 @@ import type {
   Wellbeing,
 } from './types'
 import { getCycle, shiftCycle, type Cycle } from './cycle'
-import { contributionDates, averageMonthlySpend, keptForCycle, previousCycles, summarizeWorth, forMeSpent } from './wins'
+import { savingsTargetFor, contributionDates, averageMonthlySpend, keptForCycle, previousCycles, summarizeWorth, forMeSpent } from './wins'
 import { dateInZone } from './fasting'
 import { dayKcal, kcalPerStep } from './steps'
 import { strideMetres } from './energy'
@@ -422,7 +422,8 @@ export function computeGame(g: GameInput): GameState {
         continue
       }
       const endDay = kc.end
-      if (s.savingsTarget > 0 && kc.kept >= s.savingsTarget) {
+      const target = savingsTargetFor(s, c.key)
+      if (target > 0 && kc.kept >= target) {
         deeds.push({ date: endDay, realm: 'wealth', label: `Savings target met · ${c.label}`, xp: XP.savingsMonth })
         savedMonths.push(endDay)
         streak++

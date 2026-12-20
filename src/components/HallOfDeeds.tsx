@@ -354,7 +354,7 @@ function HowItWorks() {
       <ul className="mt-3 space-y-1.5 leading-relaxed">
         <li>Fasting goal met: {XP.fastGoal} XP (once a day; going longer earns nothing extra)</li>
         <li>Step target: {XP.stepGoal} XP · Active kcal target: {XP.kcalGoal} XP</li>
-        <li>Month on your savings target: {XP.savingsMonth} XP</li>
+        <li>Month on your savings target: {XP.savingsMonth} XP (checked against the target you had that month)</li>
         <li>Each budget kept for the month: {XP.budgetMonth} XP (family spending is never scored)</li>
         <li>Used your “Just for me” money: {XP.treatMonth} XP</li>
         <li>Yearly goal: Steady {XP.yearSteady} XP, Stretch another {XP.yearStretch} XP</li>

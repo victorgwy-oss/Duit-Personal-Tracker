@@ -70,8 +70,13 @@ const TABLES: Record<SyncTable, TableConfig> = {
   settings: {
     remote: 'settings',
     dexie: () => db.settings,
-    toRemote: (r, uid) => ({ user_id: uid, monthly_income: r.monthlyIncome, savings_target: r.savingsTarget, currency: r.currency, cycle_start_day: r.cycleStartDay, onboarded: !!r.onboarded, updated_at: r.updatedAt }),
-    fromRemote: (x) => ({ id: 'singleton', monthlyIncome: num(x.monthly_income), savingsTarget: num(x.savings_target), currency: x.currency, cycleStartDay: num(x.cycle_start_day), onboarded: !!x.onboarded, updatedAt: num(x.updated_at) }),
+    toRemote: (r, uid) => {
+      const row: any = { user_id: uid, monthly_income: r.monthlyIncome, savings_target: r.savingsTarget, currency: r.currency, cycle_start_day: r.cycleStartDay, onboarded: !!r.onboarded, updated_at: r.updatedAt }
+      // Only sent once the target has changed, so sync keeps working before 0014.
+      if (r.savingsTargets) row.savings_targets = r.savingsTargets
+      return row
+    },
+    fromRemote: (x) => ({ id: 'singleton', monthlyIncome: num(x.monthly_income), savingsTarget: num(x.savings_target), savingsTargets: x.savings_targets ?? undefined, currency: x.currency, cycleStartDay: num(x.cycle_start_day), onboarded: !!x.onboarded, updatedAt: num(x.updated_at) }),
   },
   incomeSources: {
     remote: 'income_sources',

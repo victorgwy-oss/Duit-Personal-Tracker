@@ -377,6 +377,11 @@ export async function saveSettings(patch: Partial<Settings>): Promise<void> {
     updatedAt: 0,
   }
   const updated: Settings = { ...base, ...patch, id: 'singleton', updatedAt: now() }
+  // Remember when the savings target changed, so earlier months keep theirs.
+  if (base.onboarded && patch.savingsTarget !== undefined && patch.savingsTarget !== base.savingsTarget) {
+    const key = getCycle(updated.cycleStartDay).key
+    updated.savingsTargets = { ...(base.savingsTargets ?? { '0000-00': base.savingsTarget }), [key]: patch.savingsTarget }
+  }
   await db.settings.put(updated)
   queuePush('settings', updated)
 }

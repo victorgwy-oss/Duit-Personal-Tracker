@@ -77,6 +77,10 @@ export interface Settings {
   id: 'singleton'
   monthlyIncome: number
   savingsTarget: number
+  // Target in effect from each month on (cycle key "yyyy-mm" → amount), so past
+  // months are judged against the target they had. Absent until first changed;
+  // "0000-00" holds the target from before the first change.
+  savingsTargets?: Record<string, number>
   currency: string
   cycleStartDay: number // 1 = calendar month; else statement-aligned day
   onboarded: boolean
