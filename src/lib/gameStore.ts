@@ -6,7 +6,10 @@ import { useSyncExternalStore } from 'react'
 
 const ON = 'vigor_game'
 const STRETCH = 'vigor_game_stretch'
-const SEEN = 'vigor_game_seen'
+// v2: the first version saved some wrong dates (net worth records dated the 1st
+// of their month). On upgrade we keep which badges were earned, not the dates.
+const SEEN = 'vigor_game_seen2'
+const SEEN_V1 = 'vigor_game_seen'
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 function subscribe(cb: () => void) {
@@ -40,12 +43,23 @@ export function setStretch(n: number) {
 export const useStretch = () => useSyncExternalStore(subscribe, getStretch, () => DEFAULT_STRETCH)
 
 export interface Seen {
-  badges: Record<string, string> // id → date earned
+  badges: Record<string, string> // id → date earned ('' = earned, date unknown)
   level: number // 0 = never opened
 }
 let seenCache: { raw: string | null; value: Seen } | null = null
 export function getSeen(): Seen {
-  const raw = read(SEEN)
+  let raw = read(SEEN)
+  if (raw == null && read(SEEN_V1) != null) {
+    try {
+      const old = JSON.parse(read(SEEN_V1)!)
+      const badges: Record<string, string> = {}
+      for (const id of Object.keys(old?.badges ?? {})) badges[id] = ''
+      raw = JSON.stringify({ badges, level: Number(old?.level) || 0 })
+      localStorage.setItem(SEEN, raw)
+    } catch {
+      /* start fresh */
+    }
+  }
   if (seenCache && seenCache.raw === raw) return seenCache.value
   let value: Seen = { badges: {}, level: 0 }
   try {

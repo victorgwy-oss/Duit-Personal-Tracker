@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Sheet from './Sheet'
 import { useGame } from '../hooks/useGame'
-import { CATALOGUE, XP, type Badge, type GameState, type Realm, type YearQuest } from '../lib/game'
+import { CATALOGUE, GROUPS, XP, type Badge, type BadgeDef, type BadgeGroup, type GameState, type Realm, type YearQuest } from '../lib/game'
 import { getSeen, saveSeen, setStretch, useGameOn, useStretch } from '../lib/gameStore'
 import { useThemeText } from '../lib/theme'
 import { formatDayLabel, formatMoneyShort } from '../lib/format'
@@ -170,7 +170,7 @@ function HallBody({ game, currency }: { game: GameState; currency: string }) {
         ))}
       </div>
 
-      {tab === 'badges' ? <BadgeWall game={game} /> : <DeedLog game={game} />}
+      {tab === 'badges' ? <BadgeWall game={game} currency={currency} /> : <DeedLog game={game} />}
 
       <HowItWorks />
     </div>
@@ -229,48 +229,86 @@ function QuestCard({ game, currency }: { game: GameState; currency: string }) {
   )
 }
 
-function BadgeWall({ game }: { game: GameState }) {
+function BadgeWall({ game, currency }: { game: GameState; currency: string }) {
   const t = useThemeText()
   const [open, setOpen] = useState<string | null>(null)
+  const st = game.stats
+  const statLine: Partial<Record<BadgeGroup, string>> = {
+    fasting: st.goalDays ? `${st.goalDays.toLocaleString('en-MY')} goal days so far` : '',
+    moving: st.steps ? `${st.steps.toLocaleString('en-MY')} steps logged` : '',
+    distance: st.km ? `About ${Math.round(st.km).toLocaleString('en-MY')} km walked so far` : '',
+    worth: st.netWorth ? `Now ${formatMoneyShort(st.netWorth, currency)}` : '',
+    safety: st.coverMonths ? `Safety net covers ${st.coverMonths.toFixed(1)} months` : '',
+  }
   return (
-    <div>
-      {game.badges.length === 0 ? (
-        <div className="text-sm text-ink-400 text-center py-6">Your first badge is closer than you think.</div>
-      ) : (
-        <div className="grid grid-cols-3 gap-2">
-          {game.badges.map((b) => (
-            <button
-              key={b.id}
-              onClick={() => setOpen(open === b.id ? null : b.id)}
-              className={`card !rounded-2xl p-3 flex flex-col items-center text-center transition ${open === b.id ? 'ring-1 ring-brand-400' : ''}`}
-            >
-              <span className="text-2xl leading-none">{b.icon}</span>
-              <span className="text-[11px] text-ink-100 mt-2 leading-tight">{t(b.name, b.fantasy)}</span>
-              {b.count && b.count > 1 ? <span className="text-[10px] text-brand-400 mt-0.5">×{b.count}</span> : null}
-            </button>
-          ))}
-        </div>
-      )}
-      {open && <BadgeDetail badge={game.badges.find((b) => b.id === open)!} />}
-      {game.hiddenCount > 0 && (
-        <div className="text-center text-xs text-ink-500 mt-3">
-          ✨ {game.hiddenCount} more {t('to discover', 'deeds yet unsung')}
-        </div>
-      )}
+    <div className="space-y-5">
+      <div className="text-xs text-ink-400 text-center">
+        {game.badges.length} earned · {game.locked.length} still to earn
+      </div>
+      {GROUPS.map((grp) => {
+        const got = game.badges.filter((x) => x.group === grp.id).sort((x, y) => order(x.id) - order(y.id))
+        const todo = game.locked.filter((x) => x.group === grp.id)
+        if (!got.length && !todo.length) return null
+        const sel = [...got, ...todo].find((x) => x.id === open)
+        return (
+          <section key={grp.id}>
+            <div className="flex items-baseline justify-between mb-2">
+              <h3 className="section-title text-sm font-semibold text-ink-200">{t(grp.name, grp.fantasy)}</h3>
+              <span className="text-[11px] text-ink-500">
+                {got.length}/{got.length + todo.length}
+              </span>
+            </div>
+            {statLine[grp.id] && <div className="text-[11px] text-ink-500 -mt-1 mb-2">{statLine[grp.id]}</div>}
+            <div className="grid grid-cols-3 gap-2">
+              {got.map((x) => (
+                <BadgeTile key={x.id} def={x} earned count={x.count} on={open === x.id} onClick={() => setOpen(open === x.id ? null : x.id)} />
+              ))}
+              {todo.map((x) => (
+                <BadgeTile key={x.id} def={x} on={open === x.id} onClick={() => setOpen(open === x.id ? null : x.id)} />
+              ))}
+            </div>
+            {sel && <BadgeDetail def={sel} earned={'earnedOn' in sel ? (sel as Badge) : null} />}
+          </section>
+        )
+      })}
     </div>
   )
 }
 
-function BadgeDetail({ badge }: { badge: Badge }) {
+// Catalogue position, so tiers read in order (10 km before 150 km).
+const POS = new Map(CATALOGUE.map((d, i) => [d.id, i]))
+const order = (id: string) => POS.get(id) ?? 9999
+
+function BadgeTile({ def, earned, count, on, onClick }: { def: BadgeDef; earned?: boolean; count?: number; on: boolean; onClick: () => void }) {
+  const t = useThemeText()
+  return (
+    <button
+      onClick={onClick}
+      className={`card !rounded-2xl p-3 flex flex-col items-center text-center transition ${on ? 'ring-1 ring-brand-400' : ''} ${earned ? '' : 'opacity-45'}`}
+    >
+      <span className={`text-2xl leading-none ${earned ? '' : 'grayscale'}`}>{def.icon}</span>
+      <span className={`text-[11px] mt-2 leading-tight ${earned ? 'text-ink-100' : 'text-ink-400'}`}>{t(def.name, def.fantasy)}</span>
+      {earned ? (
+        count && count > 1 ? <span className="text-[10px] text-brand-400 mt-0.5">×{count}</span> : null
+      ) : (
+        <span className="text-[10px] text-ink-500 mt-0.5">🔒</span>
+      )}
+    </button>
+  )
+}
+
+function BadgeDetail({ def, earned }: { def: BadgeDef; earned: Badge | null }) {
   const t = useThemeText()
   return (
     <div className="card !rounded-2xl p-3 mt-2 text-sm">
       <div className="text-ink-100 font-medium">
-        {badge.icon} {t(badge.name, badge.fantasy)}
+        {def.icon} {t(def.name, def.fantasy)}
       </div>
       <div className="text-xs text-ink-400 mt-1">
-        {badge.desc}
-        {badge.count && badge.count > 1 ? ` · ${badge.count} times` : ''} · first earned {formatDayLabel(badge.earnedOn)}
+        {def.desc}
+        {earned
+          ? `${earned.count && earned.count > 1 ? ` · ${earned.count} times` : ''} · earned ${formatDayLabel(earned.earnedOn)}`
+          : ' · not yet'}
       </div>
     </div>
   )
@@ -333,12 +371,14 @@ export function GameCelebration({ onOpen }: { onOpen: () => void }) {
   useEffect(() => {
     if (!on || !game) return
     const seen = getSeen()
-    const fresh = game.badges.filter((b) => !seen.badges[b.id])
+    const fresh = game.badges.filter((b) => !(b.id in seen.badges))
+    const undated = game.badges.some((b) => seen.badges[b.id] === '')
     const levelUp = game.level > seen.level
-    if (!fresh.length && !levelUp) return
+    if (!fresh.length && !levelUp && !undated) return
     const badges = { ...seen.badges }
-    for (const b of game.badges) badges[b.id] ??= b.earnedOn
+    for (const b of game.badges) if (!badges[b.id]) badges[b.id] = b.earnedOn
     saveSeen({ badges, level: Math.max(seen.level, game.level) })
+    if (!fresh.length && !levelUp) return
     setShown({ first: seen.level === 0, level: levelUp ? game.level : null, badges: fresh })
   }, [on, game])
 
@@ -357,13 +397,16 @@ export function GameCelebration({ onOpen }: { onOpen: () => void }) {
             ? t('Your achievements', 'Welcome to your Hall of Deeds')
             : shown.level
               ? t(`Level ${shown.level}`, `Rank ${shown.level} attained`)
-              : t('Badge earned', 'A new deed is sung')}
+              : shown.badges.length > 1
+                ? t(`${shown.badges.length} badges earned`, `${shown.badges.length} new deeds are sung`)
+                : t('Badge earned', 'A new deed is sung')}
         </div>
         <div className="text-sm text-ink-300 mt-2">
           {shown.first
-            ? `Everything you've already done counts. You start at level ${shown.level ?? 1} with ${shown.badges.length} of ${total}+ badges.`
+            ? `Everything you've already done counts. You start at level ${shown.level ?? 1} with ${shown.badges.length} of ${total} badges.`
             : shown.badges.length
-              ? shown.badges.map((b) => t(b.name, b.fantasy)).join(' · ')
+              ? shown.badges.slice(0, 4).map((b) => t(b.name, b.fantasy)).join(' · ') +
+                (shown.badges.length > 4 ? ` · and ${shown.badges.length - 4} more` : '')
               : 'Consistency pays off.'}
         </div>
         <div className="flex gap-2 mt-5">

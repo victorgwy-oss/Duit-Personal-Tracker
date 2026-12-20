@@ -23,12 +23,12 @@ import type {
   Wellbeing,
 } from './types'
 import { getCycle, shiftCycle, type Cycle } from './cycle'
-import { contributionDates, coverage, averageMonthlySpend, keptForCycle, previousCycles, summarizeWorth, forMeSpent, addDaysISO } from './wins'
+import { contributionDates, averageMonthlySpend, keptForCycle, previousCycles, summarizeWorth, forMeSpent } from './wins'
 import { dateInZone } from './fasting'
 import { dayKcal, kcalPerStep } from './steps'
 import { strideMetres } from './energy'
 import { weekStartOf } from './weekly'
-import { monthKeyOf, estimateWorthAt } from './netWorthHistory'
+import { lastDayOfMonth, monthKeyOf } from './netWorthHistory'
 
 const HOUR = 3_600_000
 
@@ -51,6 +51,17 @@ export function levelFor(xp: number): number {
 }
 
 export type Realm = 'health' | 'wealth'
+export type BadgeGroup = 'fasting' | 'moving' | 'distance' | 'worth' | 'safety' | 'habits' | 'years'
+
+export const GROUPS: { id: BadgeGroup; name: string; fantasy: string }[] = [
+  { id: 'fasting', name: 'Fasting', fantasy: 'Trials of Hunger' },
+  { id: 'moving', name: 'Steps & movement', fantasy: 'Feats of Endurance' },
+  { id: 'distance', name: 'Distance walked', fantasy: 'The Long Road' },
+  { id: 'worth', name: 'Net worth', fantasy: 'The Treasury' },
+  { id: 'safety', name: 'Safety net & investing', fantasy: 'War Chest & Tribute' },
+  { id: 'habits', name: 'Monthly habits', fantasy: 'Deeds of the Moon' },
+  { id: 'years', name: 'Yearly goals', fantasy: 'Chronicles of the Year' },
+]
 
 export interface Deed {
   date: string
@@ -62,6 +73,7 @@ export interface Deed {
 export interface BadgeDef {
   id: string
   realm: Realm
+  group: BadgeGroup
   icon: string
   name: string
   fantasy: string
@@ -83,6 +95,16 @@ export interface YearQuest {
   status: 'stretch' | 'steady' | 'ahead' | 'on-pace' | 'building'
 }
 
+export interface GameStats {
+  km: number
+  steps: number
+  goalDays: number
+  stepDays: number
+  kcalDays: number
+  netWorth: number
+  coverMonths: number | null
+}
+
 export interface GameState {
   xp: number
   level: number
@@ -91,9 +113,11 @@ export interface GameState {
   byRealm: Record<Realm, number>
   deeds: Deed[] // newest first
   badges: Badge[] // earned, newest first
-  hiddenCount: number // badges still to discover
+  locked: BadgeDef[] // not earned yet, in catalogue order
+  hiddenCount: number // = locked.length
   quest: YearQuest | null
   firstQuestYear: number | null // when there's no quest yet
+  stats: GameStats
 }
 
 export interface GameInput {
@@ -113,20 +137,63 @@ export interface GameInput {
   snapshots: NetWorthSnapshot[]
   wellbeing: Wellbeing | null
   stretch: number // extra on top of Steady for the Stretch tier
-  seen: Record<string, string> // badge id → date first seen (keeps undated badges stable, and earned ones earned)
+  seen: Record<string, string> // badge id → date first seen ('' = earned before, date unknown)
 }
 
 // ---- Badge catalogue ----
 
-const NW_LADDER = [25_000, 50_000, 75_000, 100_000, 150_000, 200_000, 250_000, 300_000, 400_000, 500_000, 750_000, 1_000_000]
-const nwName = (n: number) =>
-  n === 100_000 ? 'Six figures' : n === 1_000_000 ? 'Seven figures' : `RM${n >= 1_000_000 ? n / 1_000_000 + 'M' : n / 1000 + 'k'} net worth`
+const rm = (n: number) => (n >= 1_000_000 ? `RM${n / 1_000_000}M` : `RM${n / 1000}k`)
+const NW: { n: number; name?: string; fantasy?: string }[] = [
+  { n: 25_000 },
+  { n: 50_000 },
+  { n: 75_000 },
+  { n: 100_000, name: 'Six figures', fantasy: 'The Hundred Thousand' },
+  { n: 150_000 },
+  { n: 200_000 },
+  { n: 250_000, name: 'Quarter million', fantasy: 'A Quarter of a Fortune' },
+  { n: 300_000 },
+  { n: 350_000 },
+  { n: 400_000 },
+  { n: 450_000 },
+  { n: 500_000, name: 'Half a million', fantasy: 'Half a Kingdom' },
+  { n: 600_000 },
+  { n: 700_000 },
+  { n: 750_000, name: 'Three-quarter million', fantasy: 'Three Parts of a Fortune' },
+  { n: 800_000 },
+  { n: 900_000 },
+  { n: 1_000_000, name: 'Seven figures', fantasy: 'The Millionth Coin' },
+  { n: 1_250_000 },
+  { n: 1_500_000 },
+  { n: 1_750_000 },
+  { n: 2_000_000 },
+  { n: 2_500_000 },
+  { n: 3_000_000 },
+  { n: 4_000_000 },
+  { n: 5_000_000 },
+]
+const nwFantasy = (n: number) =>
+  n >= 1_000_000 ? `Vault of ${n / 1_000_000} Million` : n >= 300_000 ? `Dragon’s Hoard of ${n / 1000}k` : `Hoard of ${n / 1000}k`
+
+// Approximate road distances from KL.
 const KM = [
-  { km: 42.2, name: 'Marathon distance', fantasy: 'The Messenger’s Run', icon: '🏃' },
-  { km: 150, name: 'KL to Melaka', fantasy: 'Road to the Straits', icon: '🛤️' },
-  { km: 350, name: 'KL to Penang', fantasy: 'Pilgrim of the Pearl', icon: '🏝️' },
-  { km: 800, name: 'Length of the peninsula', fantasy: 'Wanderer of the Peninsula', icon: '🗺️' },
-  { km: 1450, name: 'KL to Bangkok', fantasy: 'Far Roads North', icon: '🐘' },
+  { km: 10, name: 'First 10 km', fantasy: 'First Steps on the Road', icon: '👟', note: '' },
+  { km: 42.2, name: 'Marathon distance', fantasy: 'The Messenger’s Run', icon: '🏃', note: '' },
+  { km: 60, name: 'Up to Genting Highlands', fantasy: 'Ascent to the Misty Peaks', icon: '⛰️', note: 'KL to Genting' },
+  { km: 95, name: 'KL to Port Dickson', fantasy: 'To the Western Shore', icon: '🏖️', note: 'KL to Port Dickson' },
+  { km: 150, name: 'KL to Melaka', fantasy: 'Road to the Straits', icon: '🛤️', note: 'KL to Melaka' },
+  { km: 205, name: 'KL to Ipoh', fantasy: 'City of the Limestone Hills', icon: '🪨', note: 'KL to Ipoh' },
+  { km: 250, name: 'KL to Kuantan', fantasy: 'Across the Spine to the East', icon: '🌅', note: 'KL to Kuantan' },
+  { km: 330, name: 'KL to Johor Bahru', fantasy: 'The Southern Gate', icon: '🌉', note: 'KL to JB' },
+  { km: 350, name: 'KL to Penang', fantasy: 'Pilgrim of the Pearl', icon: '🏝️', note: 'KL to Penang' },
+  { km: 450, name: 'KL to Kota Bharu', fantasy: 'Through the Jungle to the Northeast', icon: '🌴', note: 'KL to Kota Bharu' },
+  { km: 520, name: 'KL to Hat Yai', fantasy: 'Beyond the Northern Border', icon: '🛂', note: 'KL to Hat Yai' },
+  { km: 800, name: 'Length of the peninsula', fantasy: 'Wanderer of the Peninsula', icon: '🗺️', note: 'JB to Perlis' },
+  { km: 950, name: 'KL to Phuket', fantasy: 'The Andaman Isles', icon: '🐚', note: 'KL to Phuket' },
+  { km: 1450, name: 'KL to Bangkok', fantasy: 'Far Roads North', icon: '🐘', note: 'KL to Bangkok' },
+  { km: 2150, name: 'KL to Chiang Mai', fantasy: 'City of the Northern Temples', icon: '🛕', note: 'KL to Chiang Mai' },
+  { km: 3300, name: 'KL to Hanoi', fantasy: 'The Far Kingdom', icon: '🏯', note: 'KL to Hanoi' },
+  { km: 10_000, name: 'Quarter of the way round the world', fantasy: 'The Endless Road', icon: '🧭', note: '' },
+  { km: 40_075, name: 'Around the world', fantasy: 'Circumnavigator', icon: '🌍', note: 'the Earth’s circumference' },
 ]
 const FAST_FIRSTS = [
   { h: 18, name: 'First 18-hour fast', fantasy: 'Trial of Eighteen', icon: '⚡' },
@@ -134,32 +201,93 @@ const FAST_FIRSTS = [
   { h: 48, name: 'First 48-hour fast', fantasy: 'Two Moons Fasting', icon: '✨' },
   { h: 72, name: 'First 72-hour fast', fantasy: 'The Long Trial', icon: '🌱' },
 ]
-const GOAL_COUNTS = [50, 100, 250, 500]
-const COVER = [3, 6, 12]
+const GOAL_COUNTS = [10, 25, 50, 100, 250, 500, 750, 1000]
+const STEP_DAYS = [10, 30, 100, 250, 500, 1000]
+const KCAL_DAYS = [10, 30, 100, 250, 500, 1000]
+const WEEKS = [4, 12, 26, 52, 104]
+const LIFETIME_STEPS = [250_000, 500_000, 1_000_000, 2_500_000, 5_000_000, 10_000_000, 25_000_000]
+const COVER = [3, 6, 12, 18, 24]
+const CONTRIB = [12, 24, 36, 60, 120]
+const SNAP_MONTHS = [12, 24, 60]
+const SAVE_MONTHS = [6, 12, 24, 36, 60]
+const BUDGET_MONTHS = [10, 25, 50, 100, 250]
+const TREAT_MONTHS = [6, 12, 24]
+const fmt = (n: number) => n.toLocaleString('en-MY')
+const stepsLabel = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000} million` : `${n / 1000}k`)
+
+const H = 'health' as const
+const W = 'wealth' as const
 
 export const CATALOGUE: BadgeDef[] = [
-  { id: 'veteran', realm: 'health', icon: '🛡️', name: 'Veteran', fantasy: 'Veteran of the Long Watch', desc: 'Your fasting streak carried over from your old tracker' },
-  ...FAST_FIRSTS.map((f) => ({ id: `fast-${f.h}`, realm: 'health' as Realm, icon: f.icon, name: f.name, fantasy: f.fantasy, desc: `Completed a fast of ${f.h} hours or more` })),
-  ...GOAL_COUNTS.map((n) => ({ id: `goals-${n}`, realm: 'health' as Realm, icon: '🎯', name: `${n} fasting goals`, fantasy: `${n} Trials Won`, desc: `Hit your fasting goal on ${n} days` })),
-  { id: 'strider', realm: 'health', icon: '👣', name: 'Strider week', fantasy: 'Strider', desc: 'Hit your step target on 5 days of a week' },
-  { id: 'furnace', realm: 'health', icon: '🔥', name: 'Furnace week', fantasy: 'Inner Furnace', desc: 'Hit your active kcal target on 5 days of a week' },
-  ...KM.map((k) => ({ id: `km-${k.km}`, realm: 'health' as Realm, icon: k.icon, name: k.name, fantasy: k.fantasy, desc: `Walked ${k.km.toLocaleString('en-MY')} km in total` })),
-  ...NW_LADDER.map((n) => ({ id: `nw-${n}`, realm: 'wealth' as Realm, icon: n >= 100_000 ? '👑' : '💰', name: nwName(n), fantasy: `Hoard of ${n.toLocaleString('en-MY')}`, desc: `Net worth reached RM${n.toLocaleString('en-MY')}` })),
-  ...COVER.map((m) => ({ id: `cover-${m}`, realm: 'wealth' as Realm, icon: '🛡️', name: `${m}-month safety net`, fantasy: `War Chest of ${m} Moons`, desc: `Your safety net covers ${m} months of usual spending` })),
-  { id: 'steady-hand', realm: 'wealth', icon: '⚖️', name: 'Steady hand', fantasy: 'The Steady Hand', desc: '12 months of automatic investing' },
-  { id: 'chronicler', realm: 'wealth', icon: '📜', name: 'Chronicler', fantasy: 'Keeper of the Chronicle', desc: 'A full year of monthly net worth records' },
-  { id: 'save-first', realm: 'wealth', icon: '🐷', name: 'First month on target', fantasy: 'First Hoard', desc: 'Finished a month on your savings target' },
-  { id: 'save-3', realm: 'wealth', icon: '🌾', name: '3 months on target in a row', fantasy: 'Three Moons of Plenty', desc: 'Savings target met three months running' },
-  { id: 'treat', realm: 'wealth', icon: '💝', name: 'Treated yourself', fantasy: 'A Well-Earned Feast', desc: 'Used your “Just for me” money' },
+  // Fasting
+  { id: 'veteran', realm: H, group: 'fasting', icon: '🛡️', name: 'Veteran', fantasy: 'Veteran of the Long Watch', desc: 'Brought a fasting streak over from your old tracker' },
+  ...FAST_FIRSTS.map((f) => ({ id: `fast-${f.h}`, realm: H, group: 'fasting' as const, icon: f.icon, name: f.name, fantasy: f.fantasy, desc: `Complete a fast of ${f.h} hours or more` })),
+  ...GOAL_COUNTS.map((n) => ({ id: `goals-${n}`, realm: H, group: 'fasting' as const, icon: '🎯', name: `${fmt(n)} fasting goals`, fantasy: `${fmt(n)} Trials Won`, desc: `Hit your fasting goal on ${fmt(n)} days` })),
+  // Steps & movement
+  { id: 'strider', realm: H, group: 'moving', icon: '👣', name: 'Strider week', fantasy: 'Strider', desc: 'Hit your step target on 5 days of a week' },
+  ...WEEKS.map((n) => ({ id: `strider-${n}`, realm: H, group: 'moving' as const, icon: '👣', name: `${n} Strider weeks`, fantasy: `Strider of ${n} Weeks`, desc: `${n} weeks with your step target hit on 5+ days` })),
+  { id: 'furnace', realm: H, group: 'moving', icon: '🔥', name: 'Furnace week', fantasy: 'Inner Furnace', desc: 'Hit your active kcal target on 5 days of a week' },
+  ...WEEKS.map((n) => ({ id: `furnace-${n}`, realm: H, group: 'moving' as const, icon: '🔥', name: `${n} Furnace weeks`, fantasy: `Furnace of ${n} Weeks`, desc: `${n} weeks with your kcal target hit on 5+ days` })),
+  ...STEP_DAYS.map((n) => ({ id: `stepdays-${n}`, realm: H, group: 'moving' as const, icon: '🚶', name: `${fmt(n)} step-target days`, fantasy: `${fmt(n)} Days on the March`, desc: `Hit your step target on ${fmt(n)} days` })),
+  ...KCAL_DAYS.map((n) => ({ id: `kcaldays-${n}`, realm: H, group: 'moving' as const, icon: '⚡', name: `${fmt(n)} kcal-target days`, fantasy: `${fmt(n)} Days of Fire`, desc: `Hit your active kcal target on ${fmt(n)} days` })),
+  ...LIFETIME_STEPS.map((n) => ({ id: `steps-${n}`, realm: H, group: 'moving' as const, icon: '🥾', name: `${stepsLabel(n)} steps`, fantasy: `${stepsLabel(n)} Footfalls`, desc: `Log ${fmt(n)} steps in total` })),
+  // Distance
+  ...KM.map((k) => ({
+    id: `km-${k.km}`,
+    realm: H,
+    group: 'distance' as const,
+    icon: k.icon,
+    name: k.name,
+    fantasy: k.fantasy,
+    desc: `Walk about ${fmt(k.km)} km in total${k.note ? ` (≈ ${k.note})` : ''}`,
+  })),
+  // Net worth
+  ...NW.map((x) => ({
+    id: `nw-${x.n}`,
+    realm: W,
+    group: 'worth' as const,
+    icon: x.n >= 1_000_000 ? '💎' : x.n >= 100_000 ? '👑' : '💰',
+    name: x.name ?? `${rm(x.n)} net worth`,
+    fantasy: x.fantasy ?? nwFantasy(x.n),
+    desc: `Net worth reaches RM${fmt(x.n)}`,
+  })),
+  // Safety net & investing
+  ...COVER.map((m) => ({ id: `cover-${m}`, realm: W, group: 'safety' as const, icon: '🛟', name: `${m}-month safety net`, fantasy: `War Chest of ${m} Moons`, desc: `Your safety net covers ${m} months of usual spending` })),
+  ...CONTRIB.map((n) => ({
+    id: n === 12 ? 'steady-hand' : `steady-${n}`,
+    realm: W,
+    group: 'safety' as const,
+    icon: '⚖️',
+    name: n === 12 ? 'Steady hand' : `Steady hand: ${n / 12} years`,
+    fantasy: n === 12 ? 'The Steady Hand' : `${n / 12} Years of Tribute`,
+    desc: `${n} automatic monthly investments into one holding`,
+  })),
+  ...SNAP_MONTHS.map((n) => ({
+    id: n === 12 ? 'chronicler' : `chronicler-${n}`,
+    realm: W,
+    group: 'safety' as const,
+    icon: '📜',
+    name: n === 12 ? 'Chronicler' : `Chronicler: ${n / 12} years`,
+    fantasy: n === 12 ? 'Keeper of the Chronicle' : `Chronicle of ${n / 12} Years`,
+    desc: `${n} months of net worth records`,
+  })),
+  // Monthly habits
+  { id: 'save-first', realm: W, group: 'habits', icon: '🐷', name: 'First month on target', fantasy: 'First Hoard', desc: 'Finish a month on your savings target' },
+  { id: 'save-3', realm: W, group: 'habits', icon: '🌾', name: '3 months on target in a row', fantasy: 'Three Moons of Plenty', desc: 'Savings target met three months running' },
+  ...SAVE_MONTHS.map((n) => ({ id: `save-${n}m`, realm: W, group: 'habits' as const, icon: '🌾', name: `${n} months on target`, fantasy: `${n} Moons of Plenty`, desc: `Finish ${n} months on your savings target (any order)` })),
+  ...BUDGET_MONTHS.map((n) => ({ id: `budget-${n}`, realm: W, group: 'habits' as const, icon: '📒', name: `${n} budgets kept`, fantasy: `${n} Provisions Kept`, desc: `Keep a budget for the month ${n} times (family never counts)` })),
+  { id: 'treat', realm: W, group: 'habits', icon: '💝', name: 'Treated yourself', fantasy: 'A Well-Earned Feast', desc: 'Use your “Just for me” money in a month' },
+  ...TREAT_MONTHS.map((n) => ({ id: `treat-${n}`, realm: W, group: 'habits' as const, icon: '💝', name: `Treated yourself ${n} months`, fantasy: `${n} Feasts Well Earned`, desc: `Use your “Just for me” money in ${n} months` })),
 ]
 
 const yearBadge = (y: number, tier: 'steady' | 'stretch'): BadgeDef => ({
   id: `year-${tier}-${y}`,
   realm: 'wealth',
+  group: 'years',
   icon: tier === 'steady' ? '🏆' : '👑',
   name: `${y}: ${tier === 'steady' ? 'Steady' : 'Stretch'} reached`,
   fantasy: tier === 'steady' ? `Year of the Steady Hand, ${y}` : `Crown of ${y}`,
-  desc: tier === 'steady' ? `Net worth grew by a year of automatic investing in ${y}` : `Net worth beat your Stretch goal in ${y}`,
+  desc: tier === 'steady' ? `Net worth grows by a year of automatic investing in ${y}` : `Net worth beats your Stretch goal in ${y}`,
 })
 
 // ---- Compute ----
@@ -167,35 +295,41 @@ const yearBadge = (y: number, tier: 'steady' | 'stretch'): BadgeDef => ({
 export function computeGame(g: GameInput): GameState {
   const deeds: Deed[] = []
   const earned = new Map<string, { earnedOn: string; count?: number }>()
+  const cap = (d: string) => (d > g.today ? g.today : d)
+  // The computed date wins; a remembered date only if it's earlier and known.
   const earn = (id: string, date: string, count?: number) => {
+    const s = g.seen[id]
+    const d = cap(s && s < date ? s : date)
     const prev = earned.get(id)
-    if (!prev || date < prev.earnedOn) earned.set(id, { earnedOn: g.seen[id] && g.seen[id] < date ? g.seen[id] : date, count })
+    if (!prev || d < prev.earnedOn) earned.set(id, { earnedOn: d, count: count ?? prev?.count })
     else if (count != null) prev.count = count
   }
-  const undated = (id: string) => g.seen[id] ?? g.today
+  const nth = (list: string[], n: number) => (list.length >= n ? list[n - 1] : null)
 
   // -- Health: veteran --
   const fp = g.fastProfile
   if (fp && fp.baselineStreak > 0 && fp.baselineDate) {
-    deeds.push({ date: fp.baselineDate, realm: 'health', label: `Carried over: ${fp.baselineStreak.toLocaleString('en-MY')}-day fasting streak`, xp: fp.baselineStreak * XP.veteranPerDay })
+    deeds.push({ date: fp.baselineDate, realm: 'health', label: `Carried over: ${fmt(fp.baselineStreak)}-day fasting streak`, xp: fp.baselineStreak * XP.veteranPerDay })
     earn('veteran', fp.baselineDate)
   }
 
   // -- Health: fasts --
-  const done = g.fasts
-    .filter((f) => !f.deleted && f.endAt != null)
-    .sort((a, b) => a.endAt! - b.endAt!)
-  const goalDays = new Set<string>()
+  const done = g.fasts.filter((f) => !f.deleted && f.endAt != null).sort((a, b) => a.endAt! - b.endAt!)
+  const goalDays: string[] = []
+  const goalSet = new Set<string>()
   for (const f of done) {
     const hours = (f.endAt! - f.startAt) / HOUR
     const day = dateInZone(f.endAt!, f.tz)
-    if (hours + 1e-6 >= f.goalHours && !goalDays.has(day)) {
-      goalDays.add(day)
+    if (hours + 1e-6 >= f.goalHours && !goalSet.has(day)) {
+      goalSet.add(day)
+      goalDays.push(day)
       deeds.push({ date: day, realm: 'health', label: `Fasting goal met (${Math.round(f.goalHours * 10) / 10} h)`, xp: XP.fastGoal })
-      const n = goalDays.size
-      for (const c of GOAL_COUNTS) if (n === c) earn(`goals-${c}`, day)
     }
     for (const ff of FAST_FIRSTS) if (hours >= ff.h) earn(`fast-${ff.h}`, day)
+  }
+  for (const c of GOAL_COUNTS) {
+    const d = nth(goalDays, c)
+    if (d) earn(`goals-${c}`, d)
   }
   if (fp && fp.baselineDate) for (const ff of FAST_FIRSTS) if (fp.baselineLongestHours >= ff.h) earn(`fast-${ff.h}`, fp.baselineDate)
 
@@ -206,31 +340,60 @@ export function computeGame(g: GameInput): GameState {
   const ratio = kcalPerStep(steps)
   const stepWeeks = new Map<string, number>()
   const kcalWeeks = new Map<string, number>()
+  const stepDays: string[] = []
+  const kcalDays: string[] = []
   for (const e of steps) {
     if (stepGoal && e.steps >= stepGoal) {
-      deeds.push({ date: e.id, realm: 'health', label: `${stepGoal.toLocaleString('en-MY')} steps`, xp: XP.stepGoal })
+      deeds.push({ date: e.id, realm: 'health', label: `${fmt(stepGoal)} steps`, xp: XP.stepGoal })
+      stepDays.push(e.id)
       const w = weekStartOf(e.id)
       stepWeeks.set(w, (stepWeeks.get(w) ?? 0) + 1)
     }
     const k = dayKcal(e, ratio)
     if (kcalGoal && k && k.kcal >= kcalGoal) {
-      deeds.push({ date: e.id, realm: 'health', label: `${kcalGoal.toLocaleString('en-MY')} active kcal`, xp: XP.kcalGoal })
+      deeds.push({ date: e.id, realm: 'health', label: `${fmt(kcalGoal)} active kcal`, xp: XP.kcalGoal })
+      kcalDays.push(e.id)
       const w = weekStartOf(e.id)
       kcalWeeks.set(w, (kcalWeeks.get(w) ?? 0) + 1)
     }
   }
-  const weeksAt5 = (m: Map<string, number>) => [...m.entries()].filter(([, n]) => n >= 5).map(([w]) => w).sort()
-  const sw = weeksAt5(stepWeeks)
-  if (sw.length) earn('strider', addDaysISO(sw[0], 6) > g.today ? g.today : addDaysISO(sw[0], 6), sw.length)
-  const kw = weeksAt5(kcalWeeks)
-  if (kw.length) earn('furnace', addDaysISO(kw[0], 6) > g.today ? g.today : addDaysISO(kw[0], 6), kw.length)
+  for (const n of STEP_DAYS) {
+    const d = nth(stepDays, n)
+    if (d) earn(`stepdays-${n}`, d)
+  }
+  for (const n of KCAL_DAYS) {
+    const d = nth(kcalDays, n)
+    if (d) earn(`kcaldays-${n}`, d)
+  }
+  // A week counts on the day its 5th target day lands.
+  const weekHits = (days: string[]) => {
+    const per = new Map<string, number>()
+    const out: string[] = []
+    for (const d of days) {
+      const w = weekStartOf(d)
+      const n = (per.get(w) ?? 0) + 1
+      per.set(w, n)
+      if (n === 5) out.push(d)
+    }
+    return out
+  }
+  const sw = weekHits(stepDays)
+  if (sw.length) earn('strider', sw[0], sw.length)
+  for (const n of WEEKS) if (sw.length >= n) earn(`strider-${n}`, sw[n - 1])
+  const kw = weekHits(kcalDays)
+  if (kw.length) earn('furnace', kw[0], kw.length)
+  for (const n of WEEKS) if (kw.length >= n) earn(`furnace-${n}`, kw[n - 1])
 
   const stride = g.health?.heightCm ? strideMetres(g.health.heightCm, g.health.sex) : 0.75
   let km = 0
+  let total = 0
   for (const e of steps) {
-    const before = km
+    const kmBefore = km
+    const stepsBefore = total
     km += (e.steps * stride) / 1000
-    for (const k of KM) if (before < k.km && km >= k.km) earn(`km-${k.km}`, e.id)
+    total += e.steps
+    for (const k of KM) if (kmBefore < k.km && km >= k.km) earn(`km-${k.km}`, e.id)
+    for (const n of LIFETIME_STEPS) if (stepsBefore < n && total >= n) earn(`steps-${n}`, e.id)
   }
 
   // -- Wealth: months (completed cycles only) --
@@ -239,12 +402,13 @@ export function computeGame(g: GameInput): GameState {
   const firstTxn = g.txns.filter((t) => !t.deleted).reduce<string | null>((m, t) => (!m || t.date < m ? t.date : m), null)
   const forMeCat = g.wellbeing?.forMeCategoryId
   let streak = 0
-  let savedAny = false
+  const savedMonths: string[] = []
+  const budgetKept: string[] = []
+  const treatMonths: string[] = []
   if (firstTxn) {
     const cycles: Cycle[] = []
-    for (let c = shiftCycle(current, s.cycleStartDay, -1), i = 0; i < 36; i++, c = shiftCycle(c, s.cycleStartDay, -1)) {
-      const endIso = ymdLocal(c.end)
-      if (endIso < firstTxn) break
+    for (let c = shiftCycle(current, s.cycleStartDay, -1), i = 0; i < 120; i++, c = shiftCycle(c, s.cycleStartDay, -1)) {
+      if (ymdLocal(c.end) < firstTxn) break
       cycles.unshift(c)
     }
     for (const c of cycles) {
@@ -256,48 +420,88 @@ export function computeGame(g: GameInput): GameState {
       const endDay = kc.end
       if (s.savingsTarget > 0 && kc.kept >= s.savingsTarget) {
         deeds.push({ date: endDay, realm: 'wealth', label: `Savings target met · ${c.label}`, xp: XP.savingsMonth })
-        if (!savedAny) earn('save-first', endDay)
-        savedAny = true
+        savedMonths.push(endDay)
         streak++
         if (streak >= 3) earn('save-3', endDay)
       } else streak = 0
       for (const cat of g.categories) {
         if (cat.archived || !(cat.monthlyBudget > 0) || isFamily(cat)) continue
         const spent = g.txns.reduce((t, x) => (!x.deleted && x.categoryId === cat.id && x.date >= kc.start && x.date <= kc.end ? t + x.amount : t), 0)
-        if (spent <= cat.monthlyBudget) deeds.push({ date: endDay, realm: 'wealth', label: `${cat.name} within budget · ${c.label}`, xp: XP.budgetMonth })
+        if (spent <= cat.monthlyBudget) {
+          deeds.push({ date: endDay, realm: 'wealth', label: `${cat.name} within budget · ${c.label}`, xp: XP.budgetMonth })
+          budgetKept.push(endDay)
+        }
       }
       if (forMeCat && forMeSpent(g.txns, forMeCat, kc.start, kc.end) > 0) {
         deeds.push({ date: endDay, realm: 'wealth', label: `Treated yourself · ${c.label}`, xp: XP.treatMonth })
-        earn('treat', endDay)
+        treatMonths.push(endDay)
       }
     }
   }
+  if (savedMonths.length) earn('save-first', savedMonths[0])
+  for (const n of SAVE_MONTHS) if (savedMonths.length >= n) earn(`save-${n}m`, savedMonths[n - 1])
+  for (const n of BUDGET_MONTHS) if (budgetKept.length >= n) earn(`budget-${n}`, budgetKept[n - 1])
+  if (treatMonths.length) earn('treat', treatMonths[0])
+  for (const n of TREAT_MONTHS) if (treatMonths.length >= n) earn(`treat-${n}`, treatMonths[n - 1])
 
   // -- Wealth: net worth --
   const worth = summarizeWorth(g.assets, g.today)
   const snaps = g.snapshots.filter((x) => !x.deleted).sort((a, b) => a.id.localeCompare(b.id))
+  // A monthly record holds that month's latest value; it was reached on the
+  // day it was last written (kept inside its month).
+  const snapDate = (x: NetWorthSnapshot) => {
+    const first = `${x.id}-01`
+    const last = cap(lastDayOfMonth(x.id))
+    if (!x.updatedAt) return last
+    const d = ymdLocal(new Date(x.updatedAt))
+    return d < first ? first : d > last ? last : d
+  }
+  const past = previousCycles(current, s.cycleStartDay, 3).map((c) => keptForCycle(c, g.txns, g.sources, g.overrides, g.payments))
+  const avgSpend = averageMonthlySpend(past)
+  let coverMonths: number | null = null
   if (worth.hasAny) {
-    const points = [...snaps.map((x) => ({ date: `${x.id}-01`, value: x.netWorth })), { date: g.today, value: worth.netWorth }]
-    for (const n of NW_LADDER) {
-      const hit = points.find((p) => p.value >= n)
-      if (hit) earn(`nw-${n}`, hit.date > g.today ? g.today : hit.date)
+    const thisMonth = monthKeyOf(g.today)
+    const points = [
+      ...snaps.filter((x) => x.id < thisMonth).map((x) => ({ date: snapDate(x), value: x.netWorth, safety: x.safetyNet })),
+      ...snaps.filter((x) => x.id === thisMonth).map((x) => ({ date: snapDate(x), value: x.netWorth, safety: x.safetyNet })),
+      { date: g.today, value: worth.netWorth, safety: worth.safetyNet },
+    ]
+    for (const x of NW) {
+      const hit = points.find((p) => p.value >= x.n)
+      if (hit) earn(`nw-${x.n}`, hit.date)
     }
     // Safety-net cover, using the same usual-spending figure as Home.
-    const past = previousCycles(current, s.cycleStartDay, 3).map((c) => keptForCycle(c, g.txns, g.sources, g.overrides, g.payments))
-    const cover = coverage(worth.safetyNet, averageMonthlySpend(past))
-    for (const m of COVER) if (cover && cover.months >= m) earn(`cover-${m}`, undated(`cover-${m}`))
-    // 12 automatic contributions within the last year.
-    const yearAgo = addDaysISO(g.today, -365)
-    if (g.assets.some((a) => contributionDates(a, addDaysISO(yearAgo, 1), g.today).length >= 12)) earn('steady-hand', undated('steady-hand'))
-    if (snaps.length >= 12) earn('chronicler', `${snaps[11].id}-01`)
+    if (avgSpend > 0) {
+      coverMonths = worth.safetyNet / avgSpend
+      for (const m of COVER) {
+        const hit = points.find((p) => p.safety / avgSpend >= m)
+        if (hit) earn(`cover-${m}`, hit.date)
+      }
+    }
+    // N automatic contributions into one holding.
+    const contrib = g.assets.map((a) => contributionDates(a, '1970-01-01', g.today))
+    for (const n of CONTRIB) {
+      const dates = contrib.map((c) => nth(c, n)).filter((d): d is string => !!d).sort()
+      if (dates.length) earn(n === 12 ? 'steady-hand' : `steady-${n}`, dates[0])
+    }
+    for (const n of SNAP_MONTHS) if (snaps.length >= n) earn(n === 12 ? 'chronicler' : `chronicler-${n}`, cap(lastDayOfMonth(snaps[n - 1].id)))
   }
 
   // -- Wealth: yearly treasury quest --
   const year = Number(g.today.slice(0, 4))
   const steadyGain = 12 * worth.monthlyInvesting
+  const stretchGain = steadyGain + Math.max(0, g.stretch)
   const byId = new Map(snaps.map((x) => [x.id, x.netWorth]))
-  const extraBadges: BadgeDef[] = []
-  // Finished years (both year-end snapshots recorded).
+  const yearDefs: BadgeDef[] = []
+  const awardYear = (y: number, gained: number, date: string) => {
+    for (const tier of ['steady', 'stretch'] as const) {
+      if (gained < (tier === 'steady' ? steadyGain : stretchGain)) continue
+      const def = yearBadge(y, tier)
+      yearDefs.push(def)
+      earn(def.id, date)
+      deeds.push({ date, realm: 'wealth', label: def.name, xp: tier === 'steady' ? XP.yearSteady : XP.yearStretch })
+    }
+  }
   for (let y = year - 5; y < year; y++) {
     const a = byId.get(`${y - 1}-12`)
     const b = byId.get(`${y}-12`)
@@ -311,39 +515,34 @@ export function computeGame(g: GameInput): GameState {
     const dayOfYear = (Date.parse(g.today) - Date.parse(`${year}-01-01`)) / 86_400_000 + 1
     const daysInYear = (Date.parse(`${year + 1}-01-01`) - Date.parse(`${year}-01-01`)) / 86_400_000
     const pace = (steadyGain * dayOfYear) / daysInYear
-    const stretchGain = steadyGain + Math.max(0, g.stretch)
     const status: YearQuest['status'] =
       gained >= stretchGain ? 'stretch' : gained >= steadyGain ? 'steady' : gained >= pace * 1.05 ? 'ahead' : gained >= pace * 0.9 ? 'on-pace' : 'building'
     quest = { year, start, gained, steadyGain, stretchGain, pace, status }
-    awardYear(year, gained, null)
+    awardYear(year, gained, g.seen[`year-steady-${year}`] || g.today)
   }
+  const firstQuestYear = quest ? null : steadyGain > 0 && (byId.has(`${year}-12`) || monthKeyOf(g.today) === `${year}-12`) ? year + 1 : null
+  const questYear = quest?.year ?? firstQuestYear
 
-  function awardYear(y: number, gained: number, date: string | null) {
-    const stretchGain = steadyGain + Math.max(0, g.stretch)
-    for (const tier of ['steady', 'stretch'] as const) {
-      if (gained < (tier === 'steady' ? steadyGain : stretchGain)) continue
-      const def = yearBadge(y, tier)
-      extraBadges.push(def)
-      const d = date ?? undated(def.id)
-      earn(def.id, d)
-      deeds.push({ date: d, realm: 'wealth', label: def.name, xp: tier === 'steady' ? XP.yearSteady : XP.yearStretch })
-    }
-  }
-
-  // Earned stays earned: anything seen before is kept even if it no longer holds.
-  const defs = new Map([...CATALOGUE, ...extraBadges].map((d) => [d.id, d]))
+  // Earned stays earned: anything remembered is kept even if it no longer holds.
+  const defs = new Map([...CATALOGUE, ...yearDefs].map((d) => [d.id, d]))
   for (const [id, date] of Object.entries(g.seen)) {
-    if (id.startsWith('year-')) {
+    if (id.startsWith('year-') && !defs.has(id)) {
       const [, tier, y] = id.split('-')
-      if (!defs.has(id)) defs.set(id, yearBadge(Number(y), tier as 'steady' | 'stretch'))
+      if (tier === 'steady' || tier === 'stretch') defs.set(id, yearBadge(Number(y), tier))
     }
-    if (defs.has(id) && !earned.has(id)) earned.set(id, { earnedOn: date })
+    if (defs.has(id) && !earned.has(id)) earned.set(id, { earnedOn: date || g.today })
   }
 
   const badges: Badge[] = [...earned.entries()]
     .filter(([id]) => defs.has(id))
     .map(([id, e]) => ({ ...defs.get(id)!, earnedOn: e.earnedOn, count: e.count }))
     .sort((a, b) => b.earnedOn.localeCompare(a.earnedOn) || a.name.localeCompare(b.name))
+
+  const locked: BadgeDef[] = CATALOGUE.filter((d) => !earned.has(d.id))
+  if (questYear) for (const tier of ['steady', 'stretch'] as const) {
+    const d = yearBadge(questYear, tier)
+    if (!earned.has(d.id)) locked.push(d)
+  }
 
   deeds.sort((a, b) => b.date.localeCompare(a.date))
   const byRealm = { health: 0, wealth: 0 }
@@ -358,9 +557,19 @@ export function computeGame(g: GameInput): GameState {
     byRealm,
     deeds,
     badges,
-    hiddenCount: CATALOGUE.filter((d) => !earned.has(d.id)).length,
+    locked,
+    hiddenCount: locked.length,
     quest,
-    firstQuestYear: quest ? null : byId.has(`${year}-12`) || monthKeyOf(g.today) === `${year}-12` ? year + 1 : null,
+    firstQuestYear,
+    stats: {
+      km,
+      steps: total,
+      goalDays: goalDays.length,
+      stepDays: stepDays.length,
+      kcalDays: kcalDays.length,
+      netWorth: worth.netWorth,
+      coverMonths,
+    },
   }
 }
 
@@ -370,8 +579,3 @@ const isFamily = (c: Category) => /famil|kid|child|baby|parent|nanny|sitter/i.te
 function ymdLocal(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-
-// Kept for callers that want an estimate of last year's end (not used for the
-// quest itself, which only starts from a recorded year-end).
-export const estimatedYearStart = (assets: Asset[], year: number, today: string) =>
-  estimateWorthAt(assets, `${year - 1}-12-31`, today)
