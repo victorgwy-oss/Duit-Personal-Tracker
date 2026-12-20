@@ -39,6 +39,7 @@ import BudgetSheet from '../components/BudgetSheet'
 import GroundingSheet from '../components/GroundingSheet'
 import AssetsSheet from '../components/AssetsSheet'
 import WellbeingSheet from '../components/WellbeingSheet'
+import HallOfDeeds, { GameCelebration, LevelChip, QuestLine } from '../components/HallOfDeeds'
 import { PHASES, elapsedMs, fmtDuration, phaseIndexAt, runningFast } from '../lib/fasting'
 
 export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; onOpenFast?: () => void }) {
@@ -52,6 +53,7 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
   const [assetsOpen, setAssetsOpen] = useState(false)
   const [wellbeingOpen, setWellbeingOpen] = useState(false)
   const [reviewWeek, setReviewWeek] = useState<string | null>(null)
+  const [hallOpen, setHallOpen] = useState(false)
 
   const cycle = useMemo(() => {
     if (!settings) return null
@@ -95,14 +97,19 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
   return (
     <div className="px-5 pt-6 pb-16 safe-top">
       {/* Greeting */}
-      <header className="mb-4 rise" style={rise(n++)}>
-        <div className="text-[13px] text-ink-400">
-          {new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}
+      <header className="mb-4 rise flex items-end justify-between gap-3" style={rise(n++)}>
+        <div className="min-w-0">
+          <div className="text-[13px] text-ink-400">
+            {new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}
+          </div>
+          <h1 className="screen-title text-[26px] leading-tight font-bold text-ink-100">
+            {t(greeting(), `${greeting()}, adventurer`)}
+          </h1>
         </div>
-        <h1 className="screen-title text-[26px] leading-tight font-bold text-ink-100">
-          {t(greeting(), `${greeting()}, adventurer`)}
-        </h1>
+        <LevelChip onOpen={() => setHallOpen(true)} />
       </header>
+      <GameCelebration onOpen={() => setHallOpen(true)} />
+      <HallOfDeeds open={hallOpen} onClose={() => setHallOpen(false)} currency={settings.currency} />
 
       <FastingChip onOpen={onOpenFast} />
 
@@ -390,6 +397,7 @@ function WinsHero({
           </span>
         )}
       </div>
+      <QuestLine currency={currency} />
     </button>
   )
 }

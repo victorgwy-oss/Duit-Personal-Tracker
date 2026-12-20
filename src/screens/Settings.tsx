@@ -7,6 +7,7 @@ import { signOut } from '../lib/supabase'
 import { UploadIcon, DownloadIcon, ChevronRight } from '../components/icons'
 import { ScreenHeader, Segmented } from '../components/ui'
 import { setTheme, useTheme } from '../lib/theme'
+import { setGameOn, useGameOn } from '../lib/gameStore'
 import { tint } from '../lib/ui'
 import AmountField from '../components/AmountField'
 import ManageLists from './ManageLists'
@@ -66,6 +67,7 @@ export default function SettingsScreen() {
 
       <Section title="Look">
         <LookRow />
+        <GameRow />
       </Section>
 
       <Section title="Wins & wellbeing">
@@ -307,6 +309,32 @@ function AlertsRows() {
         )
       })}
     </>
+  )
+}
+
+// The game (levels, badges, yearly goal) on or off for this phone. Works in
+// either look; nothing is deleted when it's off.
+function GameRow() {
+  const on = useGameOn()
+  return (
+    <div className="px-3.5 py-3">
+      <div className="flex items-center gap-3">
+        <IconChip icon="🏆" color="#f59e0b" />
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm text-ink-100">Levels & badges</span>
+          <span className="block text-xs text-ink-500">XP for consistency, a yearly net worth goal, hidden badges · this phone only</span>
+        </span>
+        <button
+          role="switch"
+          aria-checked={on}
+          aria-label="Levels & badges"
+          onClick={() => setGameOn(!on)}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-brand-500' : 'bg-ink-700'}`}
+        >
+          <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+        </button>
+      </div>
+    </div>
   )
 }
 
