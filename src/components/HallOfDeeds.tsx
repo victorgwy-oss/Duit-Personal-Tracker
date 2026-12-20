@@ -3,8 +3,9 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Sheet from './Sheet'
+import { ChevronRight } from './icons'
 import { useGame } from '../hooks/useGame'
-import { CATALOGUE, GROUPS, XP, type Badge, type BadgeDef, type BadgeGroup, type GameState, type Realm, type YearQuest } from '../lib/game'
+import { CATALOGUE, GROUPS, XP, xpForLevel, type Badge, type BadgeDef, type BadgeGroup, type GameState, type Realm, type YearQuest } from '../lib/game'
 import { getSeen, saveSeen, setShowLocked, setStretch, useGameOn, useShowLocked, useStretch } from '../lib/gameStore'
 import { useThemeText } from '../lib/theme'
 import { formatDayLabel, formatMoneyShort } from '../lib/format'
@@ -113,6 +114,7 @@ export default function HallOfDeeds({ open, onClose, currency }: { open: boolean
 function HallBody({ game, currency }: { game: GameState; currency: string }) {
   const t = useThemeText()
   const [tab, setTab] = useState<'badges' | 'log'>('badges')
+  const [ranksOpen, setRanksOpen] = useState(false)
   const pct = ((game.xp - game.levelStart) / (game.levelEnd - game.levelStart)) * 100
   const realms: { id: Realm; label: [string, string]; icon: string }[] = [
     { id: 'health', label: ['Health', 'Vigour'], icon: '💪' },
@@ -127,7 +129,10 @@ function HallBody({ game, currency }: { game: GameState; currency: string }) {
           </span>
           <div className="flex-1 min-w-0">
             <div className="text-xs text-ink-400">{t('Level', 'Rank')}</div>
-            <div className="text-lg font-semibold text-ink-100">{rankName(game.level, t)}</div>
+            <button onClick={() => setRanksOpen(!ranksOpen)} className="text-lg font-semibold text-ink-100 flex items-center gap-1.5">
+              {rankName(game.level, t)}
+              <ChevronRight width={16} height={16} className={`text-ink-400 transition ${ranksOpen ? '-rotate-90' : 'rotate-90'}`} />
+            </button>
             <div className="mt-2 h-2 rounded-full bg-black/30 overflow-hidden">
               <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-400" style={{ width: `${pct}%` }} />
             </div>
@@ -137,6 +142,7 @@ function HallBody({ game, currency }: { game: GameState; currency: string }) {
             </div>
           </div>
         </div>
+        {ranksOpen && <RankLadder game={game} />}
         <div className="grid grid-cols-2 gap-2 mt-4">
           {realms.map((r) => (
             <div key={r.id} className="rounded-2xl bg-black/20 border border-white/10 px-3 py-2">
@@ -188,6 +194,47 @@ const RANKS: [number, string, string][] = [
   [40, 'Unshakeable', 'Field Marshal'],
   [50, 'Legendary', 'Grand Marshal'],
 ]
+// Every rank, the ones behind and the ones ahead. "Perfect days" = hitting all
+// three daily goals (80 XP); monthly wins would make it a little sooner.
+function RankLadder({ game }: { game: GameState }) {
+  const t = useThemeText()
+  const perfectDay = XP.fastGoal + XP.stepGoal + XP.kcalGoal
+  const current = [...RANKS].reverse().find(([l]) => game.level >= l)![0]
+  return (
+    <div className="mt-4 rounded-2xl bg-black/20 border border-white/10 divide-y divide-white/5">
+      {RANKS.map(([lvl, classic, fantasy]) => {
+        const need = xpForLevel(lvl)
+        const reached = game.level >= lvl
+        const here = lvl === current
+        const togo = need - game.xp
+        const days = Math.ceil(togo / perfectDay)
+        return (
+          <div key={lvl} className={`flex items-center gap-3 px-3 py-2 ${here ? 'bg-brand-500/10' : ''}`}>
+            <span className={`w-8 text-xs tabular-nums ${reached ? 'text-brand-400' : 'text-ink-500'}`}>Lv {lvl}</span>
+            <div className="flex-1 min-w-0">
+              <div className={`text-sm ${here ? 'text-ink-100 font-semibold' : reached ? 'text-ink-200' : 'text-ink-400'}`}>{t(classic, fantasy)}</div>
+              <div className="text-[11px] text-ink-500 tabular-nums">{need.toLocaleString('en-MY')} XP</div>
+            </div>
+            <span className="text-[11px] text-right tabular-nums">
+              {here ? (
+                <span className="text-brand-400 font-medium">You are here</span>
+              ) : reached ? (
+                <span className="text-ink-400">✓</span>
+              ) : (
+                <span className="text-ink-400">
+                  {togo.toLocaleString('en-MY')} XP to go
+                  <br />
+                  <span className="text-ink-500">≈ {days.toLocaleString('en-MY')} perfect days</span>
+                </span>
+              )}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function rankName(level: number, t: (a: string, b: string) => string) {
   const r = [...RANKS].reverse().find(([l]) => level >= l)!
   return t(r[1], r[2])
