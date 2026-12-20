@@ -133,7 +133,7 @@ export function BottomNav({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void 
     { id: 'home', label: t('Home', 'Keep'), Icon: HomeIcon },
     { id: 'txns', label: t('Activity', 'Ledger'), Icon: ListIcon },
     { id: 'analytics', label: t('Analytics', 'Scrying'), Icon: ChartIcon },
-    { id: 'recurring', label: t('Recurring', 'Tithes'), Icon: RepeatIcon },
+    { id: 'recurring', label: t('Recurring', 'Dragon'), Icon: RepeatIcon },
     { id: 'fast', label: t('Fast', 'Trial'), Icon: TimerIcon },
     { id: 'settings', label: t('Settings', 'Settings'), Icon: GearIcon },
   ]

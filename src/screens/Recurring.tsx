@@ -48,7 +48,7 @@ export default function RecurringScreen() {
 
   return (
     <div className="px-5 pt-6 safe-top">
-      <ScreenHeader title={t('Recurring', 'Tithes')} />
+      <ScreenHeader title={t('Recurring', "The Dragon's Due")} />
       <p className="text-sm text-ink-400 -mt-3 mb-5 px-0.5">
         Set these once — insurance, subscriptions, bills. They post themselves each month, even when the app is closed.
       </p>

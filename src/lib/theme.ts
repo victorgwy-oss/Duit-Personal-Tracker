@@ -38,6 +38,24 @@ export function useTheme(): Theme {
   return useSyncExternalStore(subscribe, getTheme, () => 'classic')
 }
 
+// What the Fantasy look calls you (e.g. "Sir Galahad"); blank = "adventurer". Per
+// device, like the look itself, and typed by each person (never hardcoded).
+const NAME = 'vigor_fantasy_name'
+export function getFantasyName(): string {
+  try {
+    return localStorage.getItem(NAME) ?? ''
+  } catch {
+    return ''
+  }
+}
+export function setFantasyName(n: string) {
+  localStorage.setItem(NAME, n)
+  listeners.forEach((l) => l())
+}
+export function useFantasyName(): string {
+  return useSyncExternalStore(subscribe, getFantasyName, () => '')
+}
+
 // Pick a label for the current theme: t('Budgets', 'Provisions').
 export function useThemeText(): (classic: string, fantasy: string) => string {
   const theme = useTheme()

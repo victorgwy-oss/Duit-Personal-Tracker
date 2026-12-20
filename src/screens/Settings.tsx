@@ -6,7 +6,7 @@ import { isOnlineMode, syncNow } from '../lib/sync'
 import { signOut } from '../lib/supabase'
 import { UploadIcon, DownloadIcon, ChevronRight } from '../components/icons'
 import { ScreenHeader, Segmented } from '../components/ui'
-import { setTheme, useTheme } from '../lib/theme'
+import { setFantasyName, setTheme, useFantasyName, useTheme } from '../lib/theme'
 import { setGameOn, useGameOn } from '../lib/gameStore'
 import { tint } from '../lib/ui'
 import AmountField from '../components/AmountField'
@@ -341,6 +341,7 @@ function GameRow() {
 // Classic or fantasy look for this phone.
 function LookRow() {
   const theme = useTheme()
+  const fantasyName = useFantasyName()
   return (
     <div className="px-3.5 py-3">
       <div className="flex items-center gap-3 mb-3">
@@ -360,6 +361,19 @@ function LookRow() {
           { value: 'fantasy', label: 'Fantasy' },
         ]}
       />
+      {theme === 'fantasy' && (
+        <label className="block mt-3">
+          <span className="block text-xs text-ink-400 mb-1.5">What the realm calls you</span>
+          <input
+            value={fantasyName}
+            onChange={(e) => setFantasyName(e.target.value)}
+            maxLength={40}
+            placeholder="adventurer"
+            className="w-full bg-ink-800 border border-ink-700 rounded-xl px-3 py-2.5 text-sm text-ink-100 placeholder:text-ink-500 focus:outline-none focus:border-brand-500"
+          />
+          <span className="block text-xs text-ink-500 mt-1.5">For example "Sir Galahad" or "Lady of the Keep". Shown in the Home greeting.</span>
+        </label>
+      )}
     </div>
   )
 }

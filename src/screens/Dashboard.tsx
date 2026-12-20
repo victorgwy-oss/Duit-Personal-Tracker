@@ -33,7 +33,7 @@ import {
 import { PhaseIcon } from '../components/PhaseIcon'
 import { SectionHeader } from '../components/ui'
 import WeeklyReviewSheet, { WeeklyReviewCard } from '../components/WeeklyReview'
-import { useThemeText } from '../lib/theme'
+import { useFantasyName, useThemeText } from '../lib/theme'
 import IncomeSheet from '../components/IncomeSheet'
 import BudgetSheet from '../components/BudgetSheet'
 import GroundingSheet from '../components/GroundingSheet'
@@ -45,6 +45,8 @@ import { PHASES, elapsedMs, fmtDurationSec, phaseIndexAt, runningFast } from '..
 export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; onOpenFast?: () => void }) {
   const settings = useSettings()
   const t = useThemeText()
+  const fantasyName = useFantasyName()
+  const hello = t(greeting(), `${greeting()}, ${fantasyName.trim() || 'adventurer'}`)
   const wins = useWins()
   const [offset, setOffset] = useState(0)
   const [incomeOpen, setIncomeOpen] = useState(false)
@@ -100,10 +102,10 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
       <header className="mb-4 rise flex items-end justify-between gap-3" style={rise(n++)}>
         <div className="min-w-0">
           <div className="text-[13px] text-ink-400">
-            {new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}
+            {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
           </div>
-          <h1 className="screen-title text-[26px] leading-tight font-bold text-ink-100">
-            {t(greeting(), `${greeting()}, adventurer`)}
+          <h1 className={`screen-title ${hello.length > 24 ? 'text-[21px]' : 'text-[26px]'} leading-tight font-bold text-ink-100`}>
+            {hello}
           </h1>
         </div>
         <LevelChip onOpen={() => setHallOpen(true)} />
@@ -268,7 +270,7 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
         <section className="mt-6 rise" style={rise(n++)}>
           <SectionHeader
             icon={<CalendarIcon width={15} height={15} />}
-            title={t('Still coming this cycle', 'Tithes still owed')}
+            title={t('Still coming this cycle', 'Dragon still to be fed')}
             action={
               <span className="text-xs text-ink-400 tabular-nums">{formatMoney(data.remainingRecurring, currency)}</span>
             }
