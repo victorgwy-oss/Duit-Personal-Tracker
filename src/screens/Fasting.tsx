@@ -36,6 +36,7 @@ import {
   type Evidence,
 } from '../lib/fasting'
 import { formatDayLabel, fromISO, toISO } from '../lib/format'
+import { useThemeText } from '../lib/theme'
 import type { Fast, FastProfile, WeightEntry } from '../lib/types'
 
 const H = 3_600_000
@@ -56,6 +57,7 @@ interface Toast {
 }
 
 export default function FastingScreen() {
+  const t = useThemeText()
   const fasts = useFasts()
   const profile = useFastProfile()
   const weights = useWeights()
@@ -155,7 +157,7 @@ export default function FastingScreen() {
   return (
     <div className="px-5 pt-6 pb-16 safe-top">
       <ScreenHeader
-        title="Fast"
+        title={t('Fast', 'Trial of hunger')}
         right={
           <button
             onClick={() => setRegimenOpen(true)}

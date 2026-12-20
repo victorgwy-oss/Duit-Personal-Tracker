@@ -7,7 +7,7 @@ export function ScreenHeader({ title, subtitle, right }: { title: string; subtit
     <header className="flex items-end justify-between gap-3 mb-5 rise">
       <div className="min-w-0">
         {subtitle && <div className="text-[13px] text-ink-400">{subtitle}</div>}
-        <h1 className="text-[26px] leading-tight font-bold text-ink-100 truncate">{title}</h1>
+        <h1 className="screen-title text-[26px] leading-tight font-bold text-ink-100 truncate">{title}</h1>
       </div>
       {right}
     </header>
@@ -49,7 +49,7 @@ export function Segmented<T extends string | number>({
 export function SectionHeader({ icon, title, action }: { icon?: ReactNode; title: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-center justify-between mb-2.5 px-1">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-200">
+      <h3 className="section-title flex items-center gap-2 text-sm font-semibold text-ink-200">
         {icon && <span className="text-brand-400">{icon}</span>}
         {title}
       </h3>

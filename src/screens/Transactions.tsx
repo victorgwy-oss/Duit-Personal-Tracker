@@ -13,6 +13,7 @@ import type { Account, Category, Transaction } from '../lib/types'
 import { CloseIcon, ChevronLeft, ChevronRight } from '../components/icons'
 import EditTransaction from './EditTransaction'
 import { EmptyState, ScreenHeader, Segmented } from '../components/ui'
+import { useThemeText } from '../lib/theme'
 import { tint } from '../lib/ui'
 
 interface DayGroup {
@@ -24,6 +25,7 @@ interface DayGroup {
 }
 
 export default function TransactionsScreen() {
+  const t = useThemeText()
   const txns = useAllTransactions()
   const settings = useSettings()
   const payments = useIncomePayments()
@@ -77,7 +79,7 @@ export default function TransactionsScreen() {
 
   return (
     <div className="px-5 pt-6 safe-top">
-      <ScreenHeader title="Activity" />
+      <ScreenHeader title={t('Activity', 'Ledger')} />
 
       <Segmented
         className="mb-4"

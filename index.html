@@ -5,6 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#0f172a" />
+    <script>
+      // Apply the saved look before the page paints (see src/lib/theme.ts).
+      try {
+        if (localStorage.getItem('vigor_theme') === 'fantasy') {
+          document.documentElement.dataset.theme = 'fantasy'
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#120f0b')
+        }
+      } catch (e) {}
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ViGor" />

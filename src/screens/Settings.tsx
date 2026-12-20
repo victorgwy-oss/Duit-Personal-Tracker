@@ -5,7 +5,8 @@ import { exportBackup, importBackup } from '../lib/backup'
 import { isOnlineMode, syncNow } from '../lib/sync'
 import { signOut } from '../lib/supabase'
 import { UploadIcon, DownloadIcon, ChevronRight } from '../components/icons'
-import { ScreenHeader } from '../components/ui'
+import { ScreenHeader, Segmented } from '../components/ui'
+import { setTheme, useTheme } from '../lib/theme'
 import { tint } from '../lib/ui'
 import AmountField from '../components/AmountField'
 import ManageLists from './ManageLists'
@@ -62,6 +63,10 @@ export default function SettingsScreen() {
   return (
     <div className="px-5 pt-6 safe-top pb-8">
       <ScreenHeader title="Settings" right={savedFlash ? <span className="text-xs text-good pb-1.5">Saved ✓</span> : undefined} />
+
+      <Section title="Look">
+        <LookRow />
+      </Section>
 
       <Section title="Wins & wellbeing">
         <NavRow icon="📈" color="#34d399" label="Net worth & savings" onClick={() => setAssetsOpen(true)} />
@@ -302,5 +307,31 @@ function AlertsRows() {
         )
       })}
     </>
+  )
+}
+
+// Classic or fantasy look for this phone.
+function LookRow() {
+  const theme = useTheme()
+  return (
+    <div className="px-3.5 py-3">
+      <div className="flex items-center gap-3 mb-3">
+        <IconChip icon={theme === 'fantasy' ? '🏰' : '✨'} color="#a855f7" />
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm text-ink-100">App look</span>
+          <span className="block text-xs text-ink-500">
+            {theme === 'fantasy' ? 'Old-world adventure: stone, brass and wax seals' : 'Clean and modern'} · this phone only
+          </span>
+        </span>
+      </div>
+      <Segmented
+        value={theme}
+        onChange={setTheme}
+        options={[
+          { value: 'classic', label: 'Classic' },
+          { value: 'fantasy', label: 'Fantasy' },
+        ]}
+      />
+    </div>
   )
 }

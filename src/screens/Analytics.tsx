@@ -8,12 +8,14 @@ import { EmptyState, ScreenHeader, SectionHeader, Segmented } from '../component
 import { tint } from '../lib/ui'
 import { TxnRow } from './Transactions'
 import WeeklyReviewSheet from '../components/WeeklyReview'
+import { useThemeText } from '../lib/theme'
 import type { Account, Category, Transaction } from '../lib/types'
 
 const RANGES = [3, 6, 12] as const
 type Range = (typeof RANGES)[number]
 
 export default function Analytics() {
+  const t = useThemeText()
   const settings = useSettings()
   const txns = useAllTransactions()
   const categories = useCategories()
@@ -46,7 +48,7 @@ export default function Analytics() {
   return (
     <div className="px-5 pt-6 pb-16 safe-top">
       <ScreenHeader
-        title="Analytics"
+        title={t('Analytics', 'Scrying pool')}
         right={
           <button
             onClick={() => setReviewOpen(true)}
@@ -233,7 +235,7 @@ function MonthDetail({
   return (
     <div className="rise">
       {/* Month header */}
-      <div className="relative overflow-hidden rounded-3xl border border-brand-500/25 bg-gradient-to-br from-brand-500/20 via-ink-800/60 to-ink-900 p-5 mb-6">
+      <div className="hero relative overflow-hidden rounded-3xl border border-brand-500/25 bg-gradient-to-br from-brand-500/20 via-ink-800/60 to-ink-900 p-5 mb-6">
         <span className="pointer-events-none absolute -top-14 -right-10 h-40 w-40 rounded-full bg-brand-500/20 blur-3xl" />
         <div className="relative flex items-start justify-between gap-3">
           <div>

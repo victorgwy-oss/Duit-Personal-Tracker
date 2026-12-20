@@ -50,7 +50,7 @@ export function WeeklyReviewCard({ onOpen }: { onOpen: (start: string) => void }
   return (
     <button
       onClick={() => onOpen(start)}
-      className="relative overflow-hidden w-full rounded-3xl border border-violet-400/25 bg-gradient-to-br from-violet-500/20 via-ink-800/60 to-ink-900 p-4 mb-4 text-left active:scale-[0.99] transition rise"
+      className="hero relative overflow-hidden w-full rounded-3xl border border-violet-400/25 bg-gradient-to-br from-violet-500/20 via-ink-800/60 to-ink-900 p-4 mb-4 text-left active:scale-[0.99] transition rise"
     >
       <span className="pointer-events-none absolute -top-12 -right-8 h-36 w-36 rounded-full bg-violet-500/20 blur-3xl" />
       <div className="relative flex items-center gap-3">
@@ -130,7 +130,7 @@ function Inner({ initialStart, onClose }: { initialStart: string; onClose: () =>
       ) : (
         <div className="space-y-4 pb-4">
           {/* Money headline */}
-          <div className="relative overflow-hidden rounded-3xl border border-brand-500/25 bg-gradient-to-br from-brand-500/20 via-ink-800/60 to-ink-900 p-5">
+          <div className="hero relative overflow-hidden rounded-3xl border border-brand-500/25 bg-gradient-to-br from-brand-500/20 via-ink-800/60 to-ink-900 p-5">
             <span className="pointer-events-none absolute -top-14 -right-10 h-40 w-40 rounded-full bg-brand-500/20 blur-3xl" />
             <div className="relative text-sm text-ink-300">Spent this week</div>
             <div className="relative text-[30px] leading-tight font-bold text-white tabular-nums mt-1">{money(week.spent)}</div>

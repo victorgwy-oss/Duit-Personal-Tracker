@@ -33,6 +33,7 @@ import {
 import { PhaseIcon } from '../components/PhaseIcon'
 import { SectionHeader } from '../components/ui'
 import WeeklyReviewSheet, { WeeklyReviewCard } from '../components/WeeklyReview'
+import { useThemeText } from '../lib/theme'
 import IncomeSheet from '../components/IncomeSheet'
 import BudgetSheet from '../components/BudgetSheet'
 import GroundingSheet from '../components/GroundingSheet'
@@ -42,6 +43,7 @@ import { PHASES, elapsedMs, fmtDuration, phaseIndexAt, runningFast } from '../li
 
 export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; onOpenFast?: () => void }) {
   const settings = useSettings()
+  const t = useThemeText()
   const wins = useWins()
   const [offset, setOffset] = useState(0)
   const [incomeOpen, setIncomeOpen] = useState(false)
@@ -97,7 +99,9 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
         <div className="text-[13px] text-ink-400">
           {new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}
         </div>
-        <h1 className="text-[26px] leading-tight font-bold text-ink-100">{greeting()}</h1>
+        <h1 className="screen-title text-[26px] leading-tight font-bold text-ink-100">
+          {t(greeting(), `${greeting()}, adventurer`)}
+        </h1>
       </header>
 
       <FastingChip onOpen={onOpenFast} />
@@ -179,7 +183,7 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
           <span className="chip-icon h-8 w-8 bg-brand-500/15 text-brand-400">
             <WalletIcon width={17} height={17} />
           </span>
-          <span className="text-sm text-ink-300">Spent this cycle</span>
+          <span className="text-sm text-ink-300">{t('Spent this cycle', 'Gold spent this moon')}</span>
         </div>
         <div className="text-[32px] leading-tight font-bold text-ink-100 mt-2 tabular-nums">
           {formatMoney(data.totalSpent, currency)}
@@ -218,7 +222,7 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
       <section className="mt-6 rise" style={rise(n++)}>
         <SectionHeader
           icon={<TargetIcon width={15} height={15} />}
-          title="Budgets"
+          title={t('Budgets', 'Provisions')}
           action={
             <button onClick={() => setBudgetOpen(true)} className="text-xs font-medium text-brand-400">
               {data.byCategory.some((c) => c.budget > 0) ? 'Edit' : '+ Add budget'}
@@ -257,7 +261,7 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
         <section className="mt-6 rise" style={rise(n++)}>
           <SectionHeader
             icon={<CalendarIcon width={15} height={15} />}
-            title="Still coming this cycle"
+            title={t('Still coming this cycle', 'Tithes still owed')}
             action={
               <span className="text-xs text-ink-400 tabular-nums">{formatMoney(data.remainingRecurring, currency)}</span>
             }
@@ -267,7 +271,7 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
               const d = fromISO(u.date)
               return (
                 <div key={i} className="flex items-center gap-3 px-4 py-3">
-                  <span className="chip-icon h-11 w-11 flex-col bg-ink-800 border border-white/[0.06] rounded-2xl leading-none">
+                  <span className="date-seal chip-icon h-11 w-11 flex-col bg-ink-800 border border-white/[0.06] rounded-2xl leading-none">
                     <span className="text-[15px] font-bold text-ink-100">{d.getDate()}</span>
                     <span className="text-[10px] uppercase text-ink-500 mt-0.5">
                       {d.toLocaleDateString([], { month: 'short' })}
@@ -288,7 +292,7 @@ export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; 
       {/* Category breakdown */}
       {data.byCategory.length > 0 && (
         <section className="mt-6 pb-4 rise" style={rise(n++)}>
-          <SectionHeader icon={<PieIcon width={15} height={15} />} title="Where it went" />
+          <SectionHeader icon={<PieIcon width={15} height={15} />} title={t('Where it went', 'Where the gold went')} />
           <div className="card p-4 space-y-3.5">
             {data.byCategory.slice(0, 8).map((c) => (
               <div key={c.category.id} className="flex items-center gap-3">
@@ -335,6 +339,7 @@ function WinsHero({
   currency: string
   onManage: () => void
 }) {
+  const t = useThemeText()
   if (!wins) return null
   const { worth, coverUsual } = wins
   if (!worth.hasAny) {
@@ -354,7 +359,7 @@ function WinsHero({
   return (
     <button
       onClick={onManage}
-      className="relative overflow-hidden w-full rounded-3xl border border-good/25 p-6 mb-4 text-left bg-gradient-to-br from-emerald-500/25 via-cyan-500/10 to-ink-900 shadow-[0_16px_40px_-20px_rgba(52,211,153,0.45)] active:scale-[0.99] transition"
+      className="hero relative overflow-hidden w-full rounded-3xl border border-good/25 p-6 mb-4 text-left bg-gradient-to-br from-emerald-500/25 via-cyan-500/10 to-ink-900 shadow-[0_16px_40px_-20px_rgba(52,211,153,0.45)] active:scale-[0.99] transition"
     >
       {/* soft glow */}
       <span className="pointer-events-none absolute -top-16 -right-10 h-44 w-44 rounded-full bg-good/25 blur-3xl" />
@@ -364,7 +369,7 @@ function WinsHero({
           <span className="chip-icon h-8 w-8 bg-good/20 text-good">
             <TrendUpIcon width={17} height={17} />
           </span>
-          Your net worth
+          {t('Your net worth', 'Your treasury')}
         </span>
         <span className="text-xs text-ink-200 font-medium bg-white/10 rounded-full px-2.5 py-1">Update</span>
       </div>
@@ -374,13 +379,14 @@ function WinsHero({
       <div className="relative mt-3 flex flex-wrap gap-1.5 text-xs">
         {worth.safetyNet > 0 && (
           <span className="rounded-full bg-black/20 border border-white/10 px-2.5 py-1 text-ink-200">
-            🛟 Safety net {formatMoneyShort(worth.safetyNet, currency)}
+            {t('🛟 Safety net', '🛡️ War chest')} {formatMoneyShort(worth.safetyNet, currency)}
             {coverUsual ? ` · ${describeCover(coverUsual)}` : ''}
           </span>
         )}
         {worth.monthlyInvesting > 0 && (
           <span className="rounded-full bg-good/15 border border-good/20 px-2.5 py-1 text-good">
-            +{formatMoneyShort(worth.monthlyInvesting, currency)}/mo invested
+            +{formatMoneyShort(worth.monthlyInvesting, currency)}
+            {t('/mo invested', ' tribute each moon')}
           </span>
         )}
       </div>
@@ -414,7 +420,7 @@ function JustForMeCard({
   return (
     <button
       onClick={onEdit}
-      className="w-full rounded-3xl p-4 mb-4 border border-pink-400/20 bg-gradient-to-br from-pink-500/15 to-ink-900/60 text-left active:scale-[0.99] transition"
+      className="hero relative w-full rounded-3xl p-4 mb-4 border border-pink-400/20 bg-gradient-to-br from-pink-500/15 to-ink-900/60 text-left active:scale-[0.99] transition"
     >
       <div className="flex items-center gap-3 mb-3">
         <span className="chip-icon h-9 w-9 bg-pink-400/15 text-lg">💛</span>

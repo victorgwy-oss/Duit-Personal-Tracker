@@ -11,9 +11,11 @@ import { CheckIcon, CloseIcon } from '../components/icons'
 import type { Cadence, RecurringMode, RecurringRule } from '../lib/types'
 import { ScreenHeader, SectionHeader } from '../components/ui'
 import { RepeatIcon } from '../components/icons'
+import { useThemeText } from '../lib/theme'
 import { tint } from '../lib/ui'
 
 export default function RecurringScreen() {
+  const t = useThemeText()
   const rules = useRecurring()
   const settings = useSettings()
   const [editing, setEditing] = useState<RecurringRule | 'new' | null>(null)
@@ -46,14 +48,14 @@ export default function RecurringScreen() {
 
   return (
     <div className="px-5 pt-6 safe-top">
-      <ScreenHeader title="Recurring" />
+      <ScreenHeader title={t('Recurring', 'Tithes')} />
       <p className="text-sm text-ink-400 -mt-3 mb-5 px-0.5">
         Set these once — insurance, subscriptions, bills. They post themselves each month, even when the app is closed.
       </p>
 
       {/* Fixed cost per month: what you're committed to before any spending */}
       {activeRules.length > 0 && (
-        <div className="relative overflow-hidden rounded-3xl border border-brand-500/20 bg-gradient-to-br from-brand-500/20 via-ink-800/60 to-ink-900 p-5 mb-5 shadow-[0_16px_40px_-20px_rgba(34,211,238,0.35)] rise">
+        <div className="hero relative overflow-hidden rounded-3xl border border-brand-500/20 bg-gradient-to-br from-brand-500/20 via-ink-800/60 to-ink-900 p-5 mb-5 shadow-[0_16px_40px_-20px_rgba(34,211,238,0.35)] rise">
           <span className="pointer-events-none absolute -top-14 -right-10 h-40 w-40 rounded-full bg-brand-500/20 blur-3xl" />
           <div className="relative flex items-center gap-2 text-sm text-ink-200">
             <span className="chip-icon h-8 w-8 bg-brand-500/20 text-brand-400">

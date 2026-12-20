@@ -19,6 +19,7 @@ import QuickAdd from './screens/QuickAdd'
 import ReceiptScanner from './screens/ReceiptScanner'
 import Onboarding from './screens/Onboarding'
 import Wordmark from './components/Wordmark'
+import { useThemeText } from './lib/theme'
 
 type Tab = 'home' | 'txns' | 'analytics' | 'recurring' | 'fast' | 'settings'
 
@@ -110,7 +111,7 @@ export default function App() {
         </button>
         <button
           onClick={() => setQuickAdd(true)}
-          className="pointer-events-auto h-14 w-14 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-ink-950 shadow-xl shadow-brand-500/30 ring-1 ring-white/20 flex items-center justify-center active:scale-95 transition"
+          className="fab-main pointer-events-auto h-14 w-14 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-ink-950 shadow-xl shadow-brand-500/30 ring-1 ring-white/20 flex items-center justify-center active:scale-95 transition"
           aria-label="Add expense"
         >
           <PlusIcon width={26} height={26} />
@@ -127,16 +128,17 @@ export default function App() {
 }
 
 export function BottomNav({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+  const t = useThemeText()
   const items: { id: Tab; label: string; Icon: typeof HomeIcon }[] = [
-    { id: 'home', label: 'Home', Icon: HomeIcon },
-    { id: 'txns', label: 'Activity', Icon: ListIcon },
-    { id: 'analytics', label: 'Analytics', Icon: ChartIcon },
-    { id: 'recurring', label: 'Recurring', Icon: RepeatIcon },
-    { id: 'fast', label: 'Fast', Icon: TimerIcon },
-    { id: 'settings', label: 'Settings', Icon: GearIcon },
+    { id: 'home', label: t('Home', 'Keep'), Icon: HomeIcon },
+    { id: 'txns', label: t('Activity', 'Ledger'), Icon: ListIcon },
+    { id: 'analytics', label: t('Analytics', 'Scrying'), Icon: ChartIcon },
+    { id: 'recurring', label: t('Recurring', 'Tithes'), Icon: RepeatIcon },
+    { id: 'fast', label: t('Fast', 'Trial'), Icon: TimerIcon },
+    { id: 'settings', label: t('Settings', 'Settings'), Icon: GearIcon },
   ]
   return (
-    <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-ink-950/85 backdrop-blur-xl border-t border-white/[0.06] safe-bottom z-40">
+    <nav className="bottom-nav fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-ink-950/85 backdrop-blur-xl border-t border-white/[0.06] safe-bottom z-40">
       <div className="grid grid-cols-6 px-1 pt-1.5 pb-1">
         {items.map(({ id, label, Icon }) => {
           const active = tab === id
@@ -144,12 +146,13 @@ export function BottomNav({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void 
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`flex flex-col items-center gap-0.5 py-1.5 text-[11px] transition ${
+              data-active={active || undefined}
+              className={`nav-item flex flex-col items-center gap-0.5 py-1.5 text-[11px] transition ${
                 active ? 'text-brand-400 font-medium' : 'text-ink-500'
               }`}
             >
               <span
-                className={`h-8 w-12 rounded-full flex items-center justify-center transition ${
+                className={`nav-slot h-8 w-12 rounded-full flex items-center justify-center transition ${
                   active ? 'bg-brand-500/15' : ''
                 }`}
               >

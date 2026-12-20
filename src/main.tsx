@@ -5,8 +5,10 @@ import './index.css'
 import { ensureSeeded } from './db'
 import { isOnlineMode } from './lib/config'
 import { startAutoUpdate } from './lib/autoUpdate'
+import { applyTheme } from './lib/theme'
 
 startAutoUpdate()
+applyTheme()
 
 // In local-only mode we seed defaults before first render. In online mode the
 // sync bootstrap decides whether to seed or adopt cloud data after sign-in.
