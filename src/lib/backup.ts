@@ -23,6 +23,8 @@ interface BackupFile {
     fastProfile?: unknown[]
     weights?: unknown[]
     netWorthSnapshots?: unknown[]
+    steps?: unknown[]
+    healthProfile?: unknown[]
   }
 }
 
@@ -42,6 +44,8 @@ export async function exportBackup(): Promise<void> {
     fastProfile,
     weights,
     netWorthSnapshots,
+    steps,
+    healthProfile,
   ] = await Promise.all([
     db.accounts.toArray(),
     db.categories.toArray(),
@@ -57,6 +61,8 @@ export async function exportBackup(): Promise<void> {
     db.fastProfile.toArray(),
     db.weights.toArray(),
     db.netWorthSnapshots.toArray(),
+    db.steps.toArray(),
+    db.healthProfile.toArray(),
   ])
   const payload: BackupFile = {
     app: 'duit-finance',
@@ -77,6 +83,8 @@ export async function exportBackup(): Promise<void> {
       fastProfile,
       weights,
       netWorthSnapshots,
+      steps,
+      healthProfile,
     },
   }
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
@@ -106,6 +114,8 @@ export async function importBackup(file: File): Promise<{ transactions: number }
     [db.fastProfile, parsed.data.fastProfile],
     [db.weights, parsed.data.weights],
     [db.netWorthSnapshots, parsed.data.netWorthSnapshots],
+    [db.steps, parsed.data.steps],
+    [db.healthProfile, parsed.data.healthProfile],
   ]
   await db.transaction(
     'rw',
@@ -124,6 +134,8 @@ export async function importBackup(file: File): Promise<{ transactions: number }
       db.fastProfile,
       db.weights,
       db.netWorthSnapshots,
+      db.steps,
+      db.healthProfile,
     ],
     async () => {
       await db.accounts.clear()

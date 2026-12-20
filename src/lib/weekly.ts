@@ -1,7 +1,8 @@
 // The weekly review: one Monday–Sunday week of money and fasting, compared with
 // the week before. Pure functions (no database) so every figure can be tested.
 
-import type { Asset, Category, Fast, Transaction, WeightEntry } from './types'
+import type { Asset, Category, Fast, StepEntry, Transaction, WeightEntry } from './types'
+import { dayKcal, kcalPerStep, stepsBetween } from './steps'
 import { addDaysISO, contributionDates } from './wins'
 import { fromISO, toISO } from './format'
 import { elapsedMs } from './fasting'
@@ -43,6 +44,9 @@ export interface WeekReview {
   longestHours: number // longest fast that ended this week
   weightNow: number | null // latest weigh-in up to the end of the week
   weightChange: number | null // vs the latest weigh-in before the week started
+  stepsTotal: number
+  stepsDays: number // days with a step count logged
+  activeKcal: number // Samsung Health kcal where entered, estimated otherwise
   hasAnything: boolean
 }
 
@@ -78,6 +82,7 @@ export function computeWeek(
     weights: WeightEntry[]
     assets: Asset[]
     ruleNames?: Map<string, string>
+    steps?: StepEntry[]
   },
   start: string,
   now: number = Date.now(),
@@ -123,6 +128,11 @@ export function computeWeek(
   const weightNow = wNow && wNow.date >= start ? wNow.kg : null
   const weightChange = weightNow != null && wBefore ? Math.round((weightNow - wBefore.kg) * 10) / 10 : null
 
+  const st = stepsBetween(input.steps ?? [], start, end)
+  const ratio = kcalPerStep(input.steps ?? [])
+  const activeKcal = (input.steps ?? [])
+    .filter((e) => !e.deleted && e.id >= start && e.id <= end)
+    .reduce((t, e) => t + (dayKcal(e, ratio)?.kcal ?? 0), 0)
   const spent = sum(inWeek)
   return {
     start,
@@ -141,6 +151,9 @@ export function computeWeek(
     longestHours,
     weightNow,
     weightChange,
-    hasAnything: inWeek.length > 0 || fastHours > 0 || weightNow != null || invested > 0,
+    stepsTotal: st.total,
+    stepsDays: st.days,
+    activeKcal,
+    hasAnything: inWeek.length > 0 || fastHours > 0 || weightNow != null || invested > 0 || st.days > 0,
   }
 }

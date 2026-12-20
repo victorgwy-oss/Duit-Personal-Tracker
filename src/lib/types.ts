@@ -211,3 +211,24 @@ export interface NetWorthSnapshot {
   updatedAt: number
   deleted?: boolean
 }
+
+// Daily step count, typed in from Samsung Health (a web app can't read it
+// directly). id = local date "YYYY-MM-DD"; saving a day again replaces it.
+export interface StepEntry {
+  id: string
+  steps: number
+  kcal?: number | null // active calories as shown in Samsung Health, if entered
+  updatedAt: number
+  deleted?: boolean
+}
+
+// Personal details for calorie estimates (one per account).
+export interface HealthProfile {
+  id: 'health'
+  birthYear: number | null
+  heightCm: number | null
+  sex: 'male' | 'female' | null // only used by the calorie formulas
+  stepGoal?: number | null // daily targets the user set themselves
+  kcalGoal?: number | null
+  updatedAt: number
+}

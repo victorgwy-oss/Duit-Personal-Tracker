@@ -20,9 +20,11 @@ export type SyncTable =
   | 'fastProfile'
   | 'weights'
   | 'netWorthSnapshots'
+  | 'steps'
+  | 'healthProfile'
 
 // One row per user, keyed by user_id (no id column in the cloud).
-const SINGLETONS = new Set<SyncTable>(['settings', 'wellbeing', 'fastProfile'])
+const SINGLETONS = new Set<SyncTable>(['settings', 'wellbeing', 'fastProfile', 'healthProfile'])
 
 // --- Table mapping between the local (camelCase) store and Postgres (snake_case) ---
 interface TableConfig {
@@ -141,9 +143,21 @@ const TABLES: Record<SyncTable, TableConfig> = {
     toRemote: (r, uid) => ({ id: r.id, user_id: uid, net_worth: r.netWorth, safety_net: r.safetyNet, updated_at: r.updatedAt, deleted: !!r.deleted }),
     fromRemote: (x) => ({ id: x.id, netWorth: num(x.net_worth), safetyNet: num(x.safety_net), updatedAt: num(x.updated_at), deleted: !!x.deleted }),
   },
+  steps: {
+    remote: 'steps', // primary key (user_id, id); id = "YYYY-MM-DD"
+    dexie: () => db.steps,
+    toRemote: (r, uid) => ({ id: r.id, user_id: uid, steps: r.steps, kcal: r.kcal ?? null, updated_at: r.updatedAt, deleted: !!r.deleted }),
+    fromRemote: (x) => ({ id: x.id, steps: num(x.steps), kcal: x.kcal == null ? null : num(x.kcal), updatedAt: num(x.updated_at), deleted: !!x.deleted }),
+  },
+  healthProfile: {
+    remote: 'health_profile',
+    dexie: () => db.healthProfile,
+    toRemote: (r, uid) => ({ user_id: uid, birth_year: r.birthYear ?? null, height_cm: r.heightCm ?? null, sex: r.sex ?? null, step_goal: r.stepGoal ?? null, kcal_goal: r.kcalGoal ?? null, updated_at: r.updatedAt }),
+    fromRemote: (x) => ({ id: 'health', birthYear: x.birth_year == null ? null : num(x.birth_year), heightCm: x.height_cm == null ? null : num(x.height_cm), sex: x.sex ?? null, stepGoal: x.step_goal == null ? null : num(x.step_goal), kcalGoal: x.kcal_goal == null ? null : num(x.kcal_goal), updatedAt: num(x.updated_at) }),
+  },
 }
 
-const TABLE_ORDER: SyncTable[] = ['settings', 'accounts', 'categories', 'recurring', 'transactions', 'incomeSources', 'incomeOverrides', 'incomePayments', 'assets', 'wellbeing', 'fastProfile', 'fasts', 'weights', 'netWorthSnapshots']
+const TABLE_ORDER: SyncTable[] = ['settings', 'accounts', 'categories', 'recurring', 'transactions', 'incomeSources', 'incomeOverrides', 'incomePayments', 'assets', 'wellbeing', 'fastProfile', 'fasts', 'weights', 'netWorthSnapshots', 'steps', 'healthProfile']
 
 // --- Offline write queue (survives reloads / offline) ---
 const QUEUE_KEY = 'duit_sync_queue'

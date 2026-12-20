@@ -1,5 +1,6 @@
 import { db, uid } from '../db'
 import type {
+  HealthProfile,
   Account,
   Category,
   RecurringRule,
@@ -493,4 +494,47 @@ export async function recordNetWorthSnapshot(): Promise<void> {
   const row = { id, netWorth: round(worth.netWorth), safetyNet: round(worth.safetyNet), updatedAt: now() }
   await db.netWorthSnapshots.put(row)
   queuePush('netWorthSnapshots', row)
+}
+
+// ---- Steps ----
+
+// Save a day's step count (replaces any earlier count for that day).
+export async function setSteps(date: string, steps: number, kcal?: number | null): Promise<void> {
+  const row = {
+    id: date,
+    steps: Math.max(0, Math.round(steps)),
+    kcal: kcal != null && kcal > 0 ? Math.round(kcal) : null,
+    updatedAt: now(),
+  }
+  await db.steps.put(row)
+  queuePush('steps', row)
+}
+
+export async function deleteSteps(date: string): Promise<void> {
+  const existing = await db.steps.get(date)
+  if (!existing) return
+  const row = { ...existing, deleted: true, updatedAt: now() }
+  await db.steps.put(row)
+  queuePush('steps', row)
+}
+
+// Personal details used for calorie estimates.
+// Read-modify-write inside one transaction: two quick edits (e.g. leaving the
+// height box by tapping Male/Female) must not overwrite each other.
+export async function saveHealthProfile(patch: Partial<Omit<HealthProfile, 'id'>>): Promise<void> {
+  const row = await db.transaction('rw', db.healthProfile, async () => {
+    const existing = await db.healthProfile.get('health')
+    const next: HealthProfile = {
+      id: 'health',
+      birthYear: null,
+      heightCm: null,
+      sex: null,
+      ...existing,
+      ...patch,
+      updatedAt: now(),
+    }
+    await db.healthProfile.put(next)
+    return next
+  })
+  queuePush('healthProfile', row)
 }

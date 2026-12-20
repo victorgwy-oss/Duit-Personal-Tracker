@@ -4,10 +4,16 @@ import AmountField from '../components/AmountField'
 import Keypad, { applyAmountKey } from '../components/Keypad'
 import { PHASE_ICON_PATHS, PhaseIcon } from '../components/PhaseIcon'
 import { ScreenHeader, SectionHeader } from '../components/ui'
-import { useFastProfile, useFasts, useWeights } from '../hooks/useData'
+import { useFastProfile, useFasts, useHealthProfile, useSteps, useWeights } from '../hooks/useData'
+import { dayEnergy } from '../lib/energy'
+import { Segmented } from '../components/ui'
+import { averageLogged, dayKcal, fmtSteps, kcalPerStep, lastDays, type StepDay } from '../lib/steps'
 import {
   addWeight,
   deleteFast,
+  deleteSteps,
+  saveHealthProfile,
+  setSteps,
   deleteWeight,
   endFast,
   resumeFast,
@@ -37,7 +43,7 @@ import {
 } from '../lib/fasting'
 import { formatDayLabel, fromISO, toISO } from '../lib/format'
 import { useThemeText } from '../lib/theme'
-import type { Fast, FastProfile, WeightEntry } from '../lib/types'
+import type { Fast, FastProfile, HealthProfile, StepEntry, WeightEntry } from '../lib/types'
 
 const H = 3_600_000
 
@@ -61,6 +67,8 @@ export default function FastingScreen() {
   const fasts = useFasts()
   const profile = useFastProfile()
   const weights = useWeights()
+  const steps = useSteps()
+  const health = useHealthProfile()
 
   // Tick every second while this tab is open.
   const [now, setNow] = useState(() => Date.now())
@@ -80,6 +88,7 @@ export default function FastingScreen() {
   const [regimenOpen, setRegimenOpen] = useState(false)
   const [switchoverOpen, setSwitchoverOpen] = useState(false)
   const [weightOpen, setWeightOpen] = useState(false)
+  const [stepsOpen, setStepsOpen] = useState(false)
   const [editing, setEditing] = useState<Fast | null>(null)
   const [phasesOpen, setPhasesOpen] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
@@ -337,6 +346,9 @@ export default function FastingScreen() {
         )}
       </section>
 
+      {/* Steps (typed in from Samsung Health), near the top for daily logging */}
+      <StepsCard entries={steps ?? []} profile={health} weights={weights ?? []} onOpen={() => setStepsOpen(true)} />
+
       {/* Stats */}
       <section className="mb-6">
         <SectionHeader title="Your record" />
@@ -454,6 +466,9 @@ export default function FastingScreen() {
       <RegimenSheet open={regimenOpen} onClose={() => setRegimenOpen(false)} profile={prof} running={running} />
       {switchoverOpen && <SwitchoverSheet profile={prof} onClose={() => setSwitchoverOpen(false)} />}
       {weightOpen && <WeightSheet weights={weights ?? []} onClose={() => setWeightOpen(false)} />}
+      {stepsOpen && (
+        <StepsSheet entries={steps ?? []} profile={health} weights={weights ?? []} onClose={() => setStepsOpen(false)} />
+      )}
       {editing && (
         <FastEditor
           fast={list.find((f) => f.id === editing.id) ?? editing}
@@ -938,5 +953,366 @@ function WeightSheet({ weights, onClose }: { weights: WeightEntry[]; onClose: ()
         )}
       </div>
     </Sheet>
+  )
+}
+
+// ---- Steps ----
+
+// Active kcal for a day: Samsung Health's number if entered, else an estimate
+// from your own kcal-per-step, else (no history yet) the walking formula.
+function useActiveKcal(entries: StepEntry[], profile: HealthProfile | undefined, weights: WeightEntry[]) {
+  const ratio = useMemo(() => kcalPerStep(entries), [entries])
+  return (e: { id: string; steps: number; kcal?: number | null }): { kcal: number; estimated: boolean } | null => {
+    const d = dayKcal(e, ratio)
+    if (d) return d
+    const w = dayEnergy(e.steps, e.id, profile, weights).walking
+    return w != null ? { kcal: w, estimated: true } : null
+  }
+}
+
+function GoalBar({ value, goal }: { value: number; goal: number }) {
+  const met = value >= goal
+  return (
+    <div className="h-1.5 rounded-full bg-ink-800 overflow-hidden mt-1.5">
+      <div
+        className={`h-full rounded-full ${met ? 'bg-good' : 'bg-gradient-to-r from-brand-600 to-brand-400'}`}
+        style={{ width: `${Math.min(100, (value / goal) * 100)}%` }}
+      />
+    </div>
+  )
+}
+
+function StepsCard({
+  entries,
+  profile,
+  weights,
+  onOpen,
+}: {
+  entries: StepEntry[]
+  profile: HealthProfile | undefined
+  weights: WeightEntry[]
+  onOpen: () => void
+}) {
+  const today = toISO(new Date())
+  const days = lastDays(entries, today, 7)
+  const todayEntry = entries.find((e) => e.id === today && !e.deleted)
+  const avg = averageLogged(days)
+  const active = useActiveKcal(entries, profile, weights)
+  const kcal = todayEntry ? active(todayEntry) : null
+  const stepGoal = profile?.stepGoal ?? null
+  const kcalGoal = profile?.kcalGoal ?? null
+
+  return (
+    <button onClick={onOpen} className="w-full text-left card !rounded-2xl p-4 mb-4 active:scale-[0.99] transition">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-xs text-ink-400">Steps today</div>
+          {todayEntry ? (
+            <>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="text-2xl font-bold text-ink-100 tabular-nums">{fmtSteps(todayEntry.steps)}</span>
+                {stepGoal && todayEntry.steps >= stepGoal && <span className="text-xs text-good">✓ target</span>}
+              </div>
+              {stepGoal ? <GoalBar value={todayEntry.steps} goal={stepGoal} /> : null}
+              {kcal && (
+                <div className="mt-2">
+                  <div className="flex items-baseline gap-2 text-sm text-ink-200 tabular-nums">
+                    {kcal.estimated ? '≈ ' : ''}
+                    {fmtSteps(kcal.kcal)} kcal active
+                    {kcalGoal && kcal.kcal >= kcalGoal && <span className="text-xs text-good">✓ target</span>}
+                  </div>
+                  {kcalGoal ? <GoalBar value={kcal.kcal} goal={kcalGoal} /> : null}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="text-sm text-ink-300 mt-1">Not logged yet · tap to add</div>
+          )}
+          <div className="text-xs text-ink-500 mt-2">
+            {avg != null ? `7-day average ${fmtSteps(avg)}` : 'Copy today’s numbers from Samsung Health'}
+          </div>
+        </div>
+        <StepBars days={days} goal={stepGoal} />
+      </div>
+    </button>
+  )
+}
+
+function StepBars({ days, goal }: { days: StepDay[]; goal: number | null }) {
+  const max = Math.max(1, goal ?? 0, ...days.map((d) => d.steps ?? 0))
+  const H = 44
+  return (
+    <div className="relative flex items-end gap-1.5 shrink-0" aria-hidden>
+      {goal ? (
+        <div
+          className="absolute left-0 right-0 border-t border-dashed border-good/50 pointer-events-none"
+          style={{ bottom: 16 + (goal / max) * H }}
+        />
+      ) : null}
+      {days.map((d, i) => {
+        const last = i === days.length - 1
+        const met = goal != null && d.steps != null && d.steps >= goal
+        return (
+          <div key={d.date} className="flex flex-col items-center gap-1">
+            <div className="w-3 flex items-end" style={{ height: H }}>
+              {d.steps != null ? (
+                <div
+                  className={`w-full rounded-sm ${met ? 'bg-good' : last ? 'bg-brand-400' : 'bg-brand-500/45'}`}
+                  style={{ height: Math.max(3, (d.steps / max) * H) }}
+                />
+              ) : (
+                <div className="w-full h-[3px] rounded-sm bg-ink-700" />
+              )}
+            </div>
+            <span className={`text-[9px] leading-[12px] ${last ? 'text-ink-300' : 'text-ink-500'}`}>
+              {fromISO(d.date).toLocaleDateString('en-GB', { weekday: 'narrow' })}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function StepsSheet({
+  entries,
+  profile,
+  weights,
+  onClose,
+}: {
+  entries: StepEntry[]
+  profile: HealthProfile | undefined
+  weights: WeightEntry[]
+  onClose: () => void
+}) {
+  const today = toISO(new Date())
+  const yesterday = toISO(new Date(Date.now() - 86_400_000))
+  const byDate = useMemo(() => new Map(entries.map((e) => [e.id, e])), [entries])
+  const active = useActiveKcal(entries, profile, weights)
+  const [date, setDate] = useState(today)
+  const [stepsVal, setStepsVal] = useState(() => (byDate.get(today) ? String(byDate.get(today)!.steps) : ''))
+  const [kcalVal, setKcalVal] = useState(() => (byDate.get(today)?.kcal ? String(byDate.get(today)!.kcal) : ''))
+  const [field, setField] = useState<'steps' | 'kcal'>('steps')
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const saved = byDate.get(date)
+  const steps = parseInt(stepsVal || '0', 10)
+  const kcal = parseInt(kcalVal || '0', 10)
+  const estimate = steps > 0 && !kcal ? active({ id: date, steps }) : null
+  const recent = [...entries].sort((a, b) => b.id.localeCompare(a.id)).slice(0, 14)
+  const energy = steps > 0 ? dayEnergy(steps, date, profile, weights) : null
+  const activeKcal = kcal || estimate?.kcal || 0
+
+  function pick(d: string) {
+    setDate(d)
+    const e = byDate.get(d)
+    setStepsVal(e ? String(e.steps) : '')
+    setKcalVal(e?.kcal ? String(e.kcal) : '')
+    setField('steps')
+  }
+
+  function press(k: string) {
+    const upd = (p: string) => (k === '.' ? p : k === 'del' ? p.slice(0, -1) : (p === '0' ? k : p + k).slice(0, field === 'steps' ? 6 : 5))
+    if (field === 'steps') setStepsVal(upd)
+    else setKcalVal(upd)
+  }
+
+  async function save() {
+    if (!(steps > 0)) return
+    await setSteps(date, steps, kcal > 0 ? kcal : null)
+    onClose()
+  }
+
+  const box = (on: boolean) =>
+    `flex-1 rounded-2xl border px-3 py-3 text-center transition ${on ? 'border-brand-400 bg-brand-500/10' : 'border-ink-700 bg-ink-800/60'}`
+
+  return (
+    <Sheet open onClose={onClose} title="Steps" full>
+      <div className="flex flex-col gap-4">
+        <div className="flex gap-2">
+          {[
+            { d: today, label: 'Today' },
+            { d: yesterday, label: 'Yesterday' },
+          ].map((o) => (
+            <button
+              key={o.d}
+              onClick={() => pick(o.d)}
+              className={`flex-1 py-2 rounded-xl text-sm border transition ${
+                date === o.d ? 'bg-brand-500/15 border-brand-500/50 text-brand-400 font-medium' : 'bg-ink-800 border-ink-700 text-ink-300'
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+          <input
+            type="date"
+            value={date}
+            max={today}
+            onChange={(e) => pick(e.target.value || today)}
+            aria-label="Pick a date"
+            className="flex-1 min-w-0 bg-ink-800 border border-ink-700 rounded-xl px-2 text-sm text-ink-100 focus:outline-none"
+          />
+        </div>
+
+        <div className="flex gap-2">
+          <button onClick={() => setField('steps')} className={box(field === 'steps')}>
+            <div className="text-[11px] text-ink-400">Steps</div>
+            <div className="text-3xl font-bold text-ink-100 tabular-nums">{stepsVal ? fmtSteps(steps) : '0'}</div>
+          </button>
+          <button onClick={() => setField('kcal')} className={box(field === 'kcal')}>
+            <div className="text-[11px] text-ink-400">Active kcal</div>
+            <div className={`text-3xl font-bold tabular-nums ${kcalVal ? 'text-ink-100' : 'text-ink-600'}`}>
+              {kcalVal ? fmtSteps(kcal) : estimate ? `≈${fmtSteps(estimate.kcal)}` : '0'}
+            </div>
+          </button>
+        </div>
+        <div className="text-xs text-ink-500 text-center -mt-2 space-y-0.5">
+          <div>
+            {saved ? `Saved for ${formatDayLabel(date)} · saving replaces it` : formatDayLabel(date)}
+            {!kcalVal && steps > 0 ? ' · kcal optional (estimated if blank)' : ''}
+          </div>
+          {energy?.resting != null && activeKcal > 0 && (
+            <div>
+              Whole day ≈ {fmtSteps(energy.resting + activeKcal)} kcal (resting {fmtSteps(energy.resting)} + active{' '}
+              {fmtSteps(activeKcal)})
+            </div>
+          )}
+        </div>
+
+        <Keypad integer onPress={press} />
+        <button
+          onClick={save}
+          disabled={!(steps > 0)}
+          className="w-full py-3 rounded-xl bg-brand-500 text-ink-950 font-semibold disabled:opacity-40"
+        >
+          Save
+        </button>
+
+        {recent.length > 0 && (
+          <div>
+            <div className="text-xs text-ink-400 mb-1.5">Recent</div>
+            <div className="space-y-1">
+              {recent.map((e) => {
+                const k = active(e)
+                return (
+                  <div key={e.id} className="flex items-center gap-3 py-1.5">
+                    <button onClick={() => pick(e.id)} className="flex-1 flex items-center justify-between text-left">
+                      <span className="text-sm text-ink-300">{formatDayLabel(e.id)}</span>
+                      <span className="text-sm text-ink-100 tabular-nums">
+                        {fmtSteps(e.steps)}
+                        {k && (
+                          <span className="text-ink-500">
+                            {' · '}
+                            {k.estimated ? '≈' : ''}
+                            {fmtSteps(k.kcal)} kcal
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                    <button
+                      onClick={async () => {
+                        if (confirmId !== e.id) return setConfirmId(e.id)
+                        await deleteSteps(e.id)
+                        setConfirmId(null)
+                      }}
+                      className={`text-xs px-2 py-1 rounded ${confirmId === e.id ? 'text-bad' : 'text-ink-500'}`}
+                    >
+                      {confirmId === e.id ? 'Delete?' : '✕'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        <HealthDetails profile={profile} weights={weights} />
+      </div>
+    </Sheet>
+  )
+}
+
+// Targets, plus year of birth, height and formula for the resting-burn estimate.
+function HealthDetails({ profile, weights }: { profile: HealthProfile | undefined; weights: WeightEntry[] }) {
+  const latest = [...weights].filter((w) => !w.deleted).sort((a, b) => a.date.localeCompare(b.date)).pop()
+  const thisYear = new Date().getFullYear()
+  const field =
+    'w-24 bg-ink-800 border border-ink-700 rounded-xl px-3 py-2 text-right text-sm text-ink-100 tabular-nums focus:outline-none focus:border-brand-500'
+
+  return (
+    <div className="card !rounded-2xl p-4">
+      <div className="text-xs font-semibold text-ink-400 mb-3">Your targets</div>
+      <div className="space-y-2.5 text-sm mb-4">
+        <NumberRow label="Daily steps" value={profile?.stepGoal ?? null} min={1000} max={100000} placeholder="10000" className={field} onSave={(v) => saveHealthProfile({ stepGoal: v })} />
+        <NumberRow label="Daily active kcal" value={profile?.kcalGoal ?? null} min={50} max={5000} placeholder="400" className={field} onSave={(v) => saveHealthProfile({ kcalGoal: v })} />
+      </div>
+      <div className="text-xs font-semibold text-ink-400 mb-3">Your details (for resting burn)</div>
+      <div className="space-y-2.5 text-sm">
+        <NumberRow label="Year of birth" value={profile?.birthYear ?? null} min={thisYear - 110} max={thisYear - 10} placeholder="1990" className={field} onSave={(v) => saveHealthProfile({ birthYear: v })} />
+        <NumberRow label="Height (cm)" value={profile?.heightCm ?? null} min={100} max={250} placeholder="175" className={field} onSave={(v) => saveHealthProfile({ heightCm: v })} />
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-ink-300">Formula</span>
+          <Segmented
+            className="w-44 !p-0.5"
+            value={profile?.sex ?? ''}
+            onChange={(v) => v && saveHealthProfile({ sex: v as 'male' | 'female' })}
+            options={[
+              { value: 'male', label: 'Male' },
+              { value: 'female', label: 'Female' },
+            ]}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-ink-300">Weight</span>
+          <span className="text-ink-400 text-xs">{latest ? `${latest.kg} kg · from your weight log` : 'Log your weight on the Fast tab'}</span>
+        </div>
+      </div>
+      <p className="text-[11px] text-ink-500 mt-3">
+        Active kcal is Samsung Health’s number when you enter it. Blank days are estimated from your own kcal per step.
+        Resting burn uses the Mifflin-St Jeor formula. All estimates.
+      </p>
+    </div>
+  )
+}
+
+function NumberRow({
+  label,
+  value,
+  min,
+  max,
+  placeholder,
+  className,
+  onSave,
+}: {
+  label: string
+  value: number | null
+  min: number
+  max: number
+  placeholder: string
+  className: string
+  onSave: (v: number | null) => void
+}) {
+  const [text, setText] = useState(value != null ? String(value) : '')
+  useEffect(() => setText(value != null ? String(value) : ''), [value])
+  function commit() {
+    if (text === '') {
+      if (value != null) onSave(null)
+      return
+    }
+    const n = Math.round(parseFloat(text) * 10) / 10
+    if (n >= min && n <= max && n !== value) onSave(n)
+    else if (!(n >= min && n <= max)) setText(value != null ? String(value) : '')
+  }
+  return (
+    <label className="flex items-center justify-between gap-3">
+      <span className="text-ink-300">{label}</span>
+      <input
+        inputMode="decimal"
+        value={text}
+        onChange={(e) => setText(e.target.value.replace(/[^\d.]/g, '').slice(0, 6))}
+        onBlur={commit}
+        placeholder={placeholder}
+        className={className}
+      />
+    </label>
   )
 }

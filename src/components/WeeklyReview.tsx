@@ -9,8 +9,10 @@ import {
   useFasts,
   useRecurring,
   useSettings,
+  useSteps,
   useWeights,
 } from '../hooks/useData'
+import { fmtSteps } from '../lib/steps'
 import { computeWeek, weekLabel, weekStartOf, type WeekReview } from '../lib/weekly'
 import { addDaysISO } from '../lib/wins'
 import { formatMoney, todayISO } from '../lib/format'
@@ -33,11 +35,12 @@ function useWeek(start: string): WeekReview | null {
   const weights = useWeights()
   const assets = useAssets()
   const rules = useRecurring()
+  const steps = useSteps()
   return useMemo(() => {
-    if (!txns || !categories || !fasts || !weights || !assets || !rules) return null
+    if (!txns || !categories || !fasts || !weights || !assets || !rules || !steps) return null
     const ruleNames = new Map(rules.map((r) => [r.id, r.name]))
-    return computeWeek({ txns, categories, fasts, weights, assets, ruleNames }, start)
-  }, [txns, categories, fasts, weights, assets, rules, start])
+    return computeWeek({ txns, categories, fasts, weights, assets, ruleNames, steps }, start)
+  }, [txns, categories, fasts, weights, assets, rules, steps, start])
 }
 
 // Home card, shown on Sunday and Monday.
@@ -176,7 +179,7 @@ function Inner({ initialStart, onClose }: { initialStart: string; onClose: () =>
           <Block
             title={
               <span className="flex items-center gap-1.5">
-                <PhaseIcon index={2} size={14} className="text-brand-400" /> Fasting
+                <PhaseIcon index={2} size={14} className="text-brand-400" /> Health
               </span>
             }
           >
@@ -195,6 +198,13 @@ function Inner({ initialStart, onClose }: { initialStart: string; onClose: () =>
                     : undefined
                 }
               />
+              {week.stepsDays > 0 && (
+                <Mini
+                  label="Steps a day"
+                  value={fmtSteps(Math.round(week.stepsTotal / week.stepsDays))}
+                  sub={`${fmtSteps(week.stepsTotal)} total${week.activeKcal ? ` · ${fmtSteps(week.activeKcal)} kcal` : ''} · ${week.stepsDays} day${week.stepsDays === 1 ? '' : 's'}`}
+                />
+              )}
             </div>
           </Block>
         </div>

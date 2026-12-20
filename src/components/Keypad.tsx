@@ -17,10 +17,14 @@ export function applyAmountKey(prev: string, key: string): string {
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.', 'del']
 
-export default function Keypad({ onPress }: { onPress: (key: string) => void }) {
+// integer: whole numbers only (e.g. steps), so the decimal point is left blank.
+export default function Keypad({ onPress, integer = false }: { onPress: (key: string) => void; integer?: boolean }) {
   return (
     <div className="grid grid-cols-3 gap-2">
-      {KEYS.map((k) => (
+      {KEYS.map((k) =>
+        integer && k === '.' ? (
+          <span key={k} />
+        ) : (
         <button
           key={k}
           type="button"
@@ -29,7 +33,8 @@ export default function Keypad({ onPress }: { onPress: (key: string) => void }) 
         >
           {k === 'del' ? '⌫' : k}
         </button>
-      ))}
+        ),
+      )}
     </div>
   )
 }

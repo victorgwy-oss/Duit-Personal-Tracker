@@ -14,6 +14,8 @@ import type {
   FastProfile,
   WeightEntry,
   NetWorthSnapshot,
+  StepEntry,
+  HealthProfile,
 } from './lib/types'
 
 // Local-first store. This is the single source the UI reads/writes.
@@ -34,6 +36,8 @@ export class FinanceDB extends Dexie {
   fastProfile!: Table<FastProfile, string>
   weights!: Table<WeightEntry, string>
   netWorthSnapshots!: Table<NetWorthSnapshot, string>
+  steps!: Table<StepEntry, string>
+  healthProfile!: Table<HealthProfile, string>
 
   constructor() {
     super('duit-finance')
@@ -68,6 +72,11 @@ export class FinanceDB extends Dexie {
     // v6: monthly net worth snapshots for the history chart.
     this.version(6).stores({
       netWorthSnapshots: 'id, deleted',
+    })
+    // v7: daily step counts + personal details for calorie estimates.
+    this.version(7).stores({
+      steps: 'id, deleted',
+      healthProfile: 'id',
     })
   }
 }
@@ -172,6 +181,8 @@ export async function wipeLocalData() {
       db.fastProfile,
       db.weights,
       db.netWorthSnapshots,
+      db.steps,
+      db.healthProfile,
     ],
     async () => {
       await Promise.all([
@@ -189,6 +200,8 @@ export async function wipeLocalData() {
         db.fastProfile.clear(),
         db.weights.clear(),
         db.netWorthSnapshots.clear(),
+        db.steps.clear(),
+        db.healthProfile.clear(),
       ])
     },
   )

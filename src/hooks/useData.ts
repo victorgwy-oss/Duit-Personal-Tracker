@@ -13,6 +13,8 @@ import type {
   FastProfile,
   WeightEntry,
   NetWorthSnapshot,
+  StepEntry,
+  HealthProfile,
 } from '../lib/types'
 
 export function useAssets(): Asset[] | undefined {
@@ -115,4 +117,12 @@ export function useWeights(): WeightEntry[] | undefined {
 
 export function useNetWorthSnapshots(): NetWorthSnapshot[] | undefined {
   return useLiveQuery(() => db.netWorthSnapshots.filter((s) => !s.deleted).toArray(), [])
+}
+
+export function useSteps(): StepEntry[] | undefined {
+  return useLiveQuery(() => db.steps.filter((s) => !s.deleted).toArray(), [])
+}
+
+export function useHealthProfile(): HealthProfile | undefined {
+  return useLiveQuery(() => db.healthProfile.get('health'), [])
 }
