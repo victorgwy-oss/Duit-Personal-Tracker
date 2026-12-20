@@ -99,9 +99,11 @@ const TABLES: Record<SyncTable, TableConfig> = {
       // Only send group_name once used, so sync keeps working on a database
       // that ran the first version of 0008 (before the column existed).
       if (r.group) row.group_name = r.group
+      // Same for out_of_safety_net (0013): only sent once it's been switched.
+      if (r.outOfSafetyNet !== undefined) row.out_of_safety_net = !!r.outOfSafetyNet
       return row
     },
-    fromRemote: (x) => ({ id: x.id, name: x.name, kind: x.kind, amount: num(x.amount), asOf: x.as_of, monthlyAdd: x.monthly_add == null ? undefined : num(x.monthly_add), addDay: x.add_day ?? undefined, addSince: x.add_since ?? undefined, inSafetyNet: !!x.in_safety_net, group: x.group_name ?? undefined, color: x.color, updatedAt: num(x.updated_at), deleted: !!x.deleted }),
+    fromRemote: (x) => ({ id: x.id, name: x.name, kind: x.kind, amount: num(x.amount), asOf: x.as_of, monthlyAdd: x.monthly_add == null ? undefined : num(x.monthly_add), addDay: x.add_day ?? undefined, addSince: x.add_since ?? undefined, inSafetyNet: !!x.in_safety_net, outOfSafetyNet: x.out_of_safety_net ?? undefined, group: x.group_name ?? undefined, color: x.color, updatedAt: num(x.updated_at), deleted: !!x.deleted }),
   },
   wellbeing: {
     remote: 'wellbeing',

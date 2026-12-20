@@ -13,8 +13,8 @@ const KINDS: { value: AssetKind; label: string; color: string; hint: string; pla
     value: 'savings',
     label: 'Cash & savings',
     color: '#22c55e',
-    hint: 'Bank accounts and savings you can reach quickly. Together they make your safety net.',
-    placeholder: 'e.g. Maybank current account, Fixed deposit',
+    hint: 'Bank accounts and savings. They count in your safety net unless you set them aside for something else, like SSPN.',
+    placeholder: 'e.g. Maybank current account, Fixed deposit, SSPN',
   },
   {
     value: 'investment',
@@ -22,6 +22,13 @@ const KINDS: { value: AssetKind; label: string; color: string; hint: string; pla
     color: '#a855f7',
     hint: "Can grow by itself every month, like a DCA. Retirement funds like EPF go here too: they count toward your net worth, but not your safety net, since they can't be used in an emergency.",
     placeholder: 'e.g. Eastspring, EPF, ASB',
+  },
+  {
+    value: 'shares',
+    label: 'Stocks & shares',
+    color: '#ec4899',
+    hint: "Individual company shares you hold. Update the value when you check your portfolio. They count toward your net worth, and toward your safety net only if you choose.",
+    placeholder: 'e.g. Public Bank shares',
   },
   { value: 'property', label: 'Property', color: '#0ea5e9', hint: "What it's worth today.", placeholder: 'e.g. House, Apartment' },
   { value: 'other', label: 'Other', color: '#f59e0b', hint: 'Anything else you own of value.', placeholder: 'e.g. Car, Gold' },
@@ -181,6 +188,7 @@ function AssetRow({ a, currency, onEdit }: { a: Asset; currency: string; onEdit:
         <div className="text-[11px] text-ink-500 truncate">
           {a.monthlyAdd ? `+${formatMoney(a.monthlyAdd, currency)} on the ${ordinal(a.addDay ?? 1)} · ` : ''}
           updated {formatShortDate(a.asOf)}
+          {a.kind === 'savings' && a.outOfSafetyNet ? ' · not in safety net' : ''}
         </div>
       </button>
       <AmountField
@@ -218,6 +226,7 @@ function AssetEditor({
   const [monthlyAdd, setMonthlyAdd] = useState(asset?.monthlyAdd ?? 0)
   const [addDay, setAddDay] = useState(asset?.addDay ?? 1)
   const [inSafetyNet, setInSafetyNet] = useState(!!asset?.inSafetyNet)
+  const [savingsCounts, setSavingsCounts] = useState(!asset?.outOfSafetyNet)
   const k = kindOf(kind)
   const canAuto = kind !== 'debt'
 
@@ -231,6 +240,7 @@ function AssetEditor({
       monthlyAdd: canAuto && auto ? monthlyAdd : 0,
       addDay,
       inSafetyNet,
+      outOfSafetyNet: !savingsCounts,
       group,
       color: asset && asset.kind === kind ? asset.color : k.color,
     })
@@ -297,7 +307,25 @@ function AssetEditor({
           <AmountField value={value} onChange={setValue} currency={currency} title={name || k.label} big />
         </div>
 
-        {kind === 'investment' && (
+        {kind === 'savings' && (
+          <div className="rounded-xl bg-ink-800 border border-ink-700 p-3">
+            <label className="flex items-center justify-between gap-3">
+              <span className="text-sm text-ink-200">Count in my safety net</span>
+              <input
+                type="checkbox"
+                checked={savingsCounts}
+                onChange={(e) => setSavingsCounts(e.target.checked)}
+                className="h-5 w-5 accent-emerald-400"
+              />
+            </label>
+            <p className="text-xs text-ink-500 mt-1.5">
+              Turn this off for savings kept for something else, like SSPN for your child's education, even if you
+              could withdraw it. It still counts in your net worth either way.
+            </p>
+          </div>
+        )}
+
+        {(kind === 'investment' || kind === 'shares') && (
           <div className="rounded-xl bg-ink-800 border border-ink-700 p-3">
             <label className="flex items-center justify-between gap-3">
               <span className="text-sm text-ink-200">Count in my safety net</span>
@@ -309,8 +337,10 @@ function AssetEditor({
               />
             </label>
             <p className="text-xs text-ink-500 mt-1.5">
-              Only if you'd actually reach for it in an emergency. Leave it off for money you don't plan to touch,
-              like EPF or PRS. It still counts in your net worth either way.
+              {kind === 'shares'
+                ? "Only if you'd actually sell them in an emergency. Share prices move, so most people leave this off."
+                : "Only if you'd actually reach for it in an emergency. Leave it off for money you don't plan to touch, like EPF or PRS."}{' '}
+              It still counts in your net worth either way.
             </p>
           </div>
         )}

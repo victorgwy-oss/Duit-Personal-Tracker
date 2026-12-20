@@ -40,7 +40,7 @@ import GroundingSheet from '../components/GroundingSheet'
 import AssetsSheet from '../components/AssetsSheet'
 import WellbeingSheet from '../components/WellbeingSheet'
 import HallOfDeeds, { GameCelebration, LevelChip, QuestLine } from '../components/HallOfDeeds'
-import { PHASES, elapsedMs, fmtDuration, phaseIndexAt, runningFast } from '../lib/fasting'
+import { PHASES, elapsedMs, fmtDurationSec, phaseIndexAt, runningFast } from '../lib/fasting'
 
 export default function Dashboard({ onScan, onOpenFast }: { onScan: () => void; onOpenFast?: () => void }) {
   const settings = useSettings()
@@ -612,7 +612,7 @@ function FastingChip({ onOpen }: { onOpen?: () => void }) {
   const fasts = useFasts()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000)
+    const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [])
   const running = runningFast(fasts ?? [])
@@ -649,7 +649,7 @@ function FastingChip({ onOpen }: { onOpen?: () => void }) {
       </span>
       <div className="flex-1 min-w-0">
         <div className="text-sm text-ink-100">
-          Fasting · <span className="font-semibold tabular-nums">{fmtDuration(ms)}</span>
+          Fasting · <span className="font-semibold tabular-nums">{fmtDurationSec(ms)}</span>
         </div>
         <div className="text-xs text-ink-400 truncate">
           {PHASES[phase].name} · {Math.floor(pct * 100)}% of {running.goalHours} h

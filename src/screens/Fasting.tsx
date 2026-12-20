@@ -32,6 +32,7 @@ import {
   elapsedMs,
   fmtClock,
   fmtDuration,
+  fmtDurationSec,
   fmtHours,
   goalHoursFor,
   lastCompletedFast,
@@ -209,8 +210,8 @@ export default function FastingScreen() {
               <div className="text-4xl font-bold text-ink-100 tabular-nums mt-0.5">{fmtClock(elapsed)}</div>
               <div className="text-xs text-ink-400 mt-1">
                 {goalDone
-                  ? `+${fmtDuration(elapsed - running.goalHours * H)} over goal`
-                  : `${fmtDuration(running.goalHours * H - elapsed)} to go`}
+                  ? `+${fmtDurationSec(elapsed - running.goalHours * H)} over goal`
+                  : `${fmtDurationSec(running.goalHours * H - elapsed)} to go`}
               </div>
               <div className="text-xs font-medium text-brand-400 mt-2 px-6 flex items-center justify-center gap-1">
                 <PhaseIcon index={phaseIdx} size={14} />
@@ -220,7 +221,7 @@ export default function FastingScreen() {
           ) : inWindow && windowEnds != null ? (
             <>
               <div className="text-xs text-ink-400">Eating window</div>
-              <div className="text-3xl font-bold text-ink-100 tabular-nums mt-0.5">{fmtDuration(windowEnds - now)}</div>
+              <div className="text-3xl font-bold text-ink-100 tabular-nums mt-0.5">{fmtDurationSec(windowEnds - now)}</div>
               <div className="text-xs text-ink-400 mt-1">left · closes {fmtTime(windowEnds)}</div>
             </>
           ) : (
@@ -281,7 +282,7 @@ export default function FastingScreen() {
           {nextPhase && (
             <p className="text-xs text-ink-400 mt-2">
               Next: <span className="text-ink-200">{nextPhase.name}</span> at {nextPhase.startHour} h · in{' '}
-              {fmtDuration(nextPhase.startHour * H - elapsed)} ({fmtTime(running.startAt + nextPhase.startHour * H)})
+              {fmtDurationSec(nextPhase.startHour * H - elapsed)} ({fmtTime(running.startAt + nextPhase.startHour * H)})
             </p>
           )}
         </div>
@@ -433,11 +434,11 @@ export default function FastingScreen() {
         {running && (
           <div>
             <div className="rounded-2xl bg-ink-800/60 border border-ink-700 p-4 text-center mb-4">
-              <div className="text-3xl font-bold text-ink-100 tabular-nums">{fmtDuration(elapsed)}</div>
+              <div className="text-3xl font-bold text-ink-100 tabular-nums">{fmtDurationSec(elapsed)}</div>
               <div className={`text-sm mt-1 ${goalDone ? 'text-good' : 'text-warn'}`}>
                 {goalDone
                   ? `Goal of ${fmtHours(running.goalHours)} h reached 🎉`
-                  : `${fmtDuration(running.goalHours * H - elapsed)} short of your ${fmtHours(running.goalHours)} h goal`}
+                  : `${fmtDurationSec(running.goalHours * H - elapsed)} short of your ${fmtHours(running.goalHours)} h goal`}
               </div>
               <div className="text-xs text-ink-500 mt-1">
                 {PHASES[phaseIdx].name} · started {fmtWhen(running.startAt)}

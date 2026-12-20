@@ -267,7 +267,8 @@ export async function saveAsset(input: {
   value: number
   monthlyAdd?: number
   addDay?: number
-  inSafetyNet?: boolean
+  inSafetyNet?: boolean // investments and shares: opt in
+  outOfSafetyNet?: boolean // savings: opt out
   group?: string
   color: string
 }): Promise<Asset> {
@@ -300,7 +301,13 @@ export async function saveAsset(input: {
     monthlyAdd: monthlyAdd > 0 ? monthlyAdd : undefined,
     addDay,
     addSince,
-    inSafetyNet: input.kind === 'investment' ? !!input.inSafetyNet : undefined,
+    inSafetyNet: input.kind === 'investment' || input.kind === 'shares' ? !!input.inSafetyNet : undefined,
+    // Kept undefined until first switched off, so sync keeps working before the
+    // 0013 migration adds the column; once set it stays a real true/false.
+    outOfSafetyNet:
+      input.kind === 'savings' && (input.outOfSafetyNet || existing?.outOfSafetyNet !== undefined)
+        ? !!input.outOfSafetyNet
+        : undefined,
     group: input.group?.trim() || undefined,
     color: input.color,
     updatedAt: now(),

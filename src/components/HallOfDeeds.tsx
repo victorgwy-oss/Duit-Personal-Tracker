@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Sheet from './Sheet'
 import { useGame } from '../hooks/useGame'
 import { CATALOGUE, GROUPS, XP, type Badge, type BadgeDef, type BadgeGroup, type GameState, type Realm, type YearQuest } from '../lib/game'
-import { getSeen, saveSeen, setStretch, useGameOn, useStretch } from '../lib/gameStore'
+import { getSeen, saveSeen, setShowLocked, setStretch, useGameOn, useShowLocked, useStretch } from '../lib/gameStore'
 import { useThemeText } from '../lib/theme'
 import { formatDayLabel, formatMoneyShort } from '../lib/format'
 
@@ -240,14 +240,20 @@ function BadgeWall({ game, currency }: { game: GameState; currency: string }) {
     worth: st.netWorth ? `Now ${formatMoneyShort(st.netWorth, currency)}` : '',
     safety: st.coverMonths ? `Safety net covers ${st.coverMonths.toFixed(1)} months` : '',
   }
+  const showLocked = useShowLocked()
   return (
     <div className="space-y-5">
-      <div className="text-xs text-ink-400 text-center">
-        {game.badges.length} earned · {game.locked.length} still to earn
+      <div className="flex items-center justify-between gap-2 text-xs text-ink-400">
+        <span>
+          {game.badges.length} earned{showLocked ? ` · ${game.locked.length} still to earn` : ''}
+        </span>
+        <button onClick={() => setShowLocked(!showLocked)} className="text-brand-400 font-medium py-1">
+          {showLocked ? 'Hide ones to earn' : 'Show ones to earn'}
+        </button>
       </div>
       {GROUPS.map((grp) => {
         const got = game.badges.filter((x) => x.group === grp.id).sort((x, y) => order(x.id) - order(y.id))
-        const todo = game.locked.filter((x) => x.group === grp.id)
+        const todo = showLocked ? game.locked.filter((x) => x.group === grp.id) : []
         if (!got.length && !todo.length) return null
         const sel = [...got, ...todo].find((x) => x.id === open)
         return (
@@ -255,7 +261,7 @@ function BadgeWall({ game, currency }: { game: GameState; currency: string }) {
             <div className="flex items-baseline justify-between mb-2">
               <h3 className="section-title text-sm font-semibold text-ink-200">{t(grp.name, grp.fantasy)}</h3>
               <span className="text-[11px] text-ink-500">
-                {got.length}/{got.length + todo.length}
+                {showLocked ? `${got.length}/${got.length + todo.length}` : got.length}
               </span>
             </div>
             {statLine[grp.id] && <div className="text-[11px] text-ink-500 -mt-1 mb-2">{statLine[grp.id]}</div>}

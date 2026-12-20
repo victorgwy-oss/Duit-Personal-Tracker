@@ -104,18 +104,19 @@ export interface IncomeSource {
 // spending. `amount` is the value you last entered; a monthly contribution (e.g.
 // an investment DCA) is added on automatically each month after `asOf`, so the
 // figure keeps growing on its own until you next correct it.
-export type AssetKind = 'savings' | 'investment' | 'property' | 'other' | 'debt'
+export type AssetKind = 'savings' | 'investment' | 'shares' | 'property' | 'other' | 'debt'
 
 export interface Asset {
   id: string
   name: string
-  kind: AssetKind // 'savings' counts as your safety net; 'debt' is subtracted
+  kind: AssetKind // 'savings' counts as your safety net unless opted out; 'debt' is subtracted
   amount: number // value as of `asOf` (what you last entered)
   asOf: string // ISO date that amount was entered
   monthlyAdd?: number // automatic monthly contribution, e.g. an investment DCA
   addDay?: number // day of the month it goes in (1–31)
   addSince?: string // ISO date contributions start counting (for the history)
-  inSafetyNet?: boolean // an investment you could reach in an emergency (savings always count)
+  inSafetyNet?: boolean // an investment or shares you could reach in an emergency
+  outOfSafetyNet?: boolean // savings set aside for something else (e.g. SSPN for a child's education)
   group?: string // what it's part of, e.g. several funds under "Eastspring"
   color: string
   updatedAt: number

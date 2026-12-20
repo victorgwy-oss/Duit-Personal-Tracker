@@ -64,6 +64,13 @@ export interface WorthSummary {
   savingsAsOf: string | null // oldest "last updated" among savings, to stay honest
 }
 
+// Savings count unless set aside for something else (like SSPN); investments and
+// shares count only if the user says they'd actually reach for them in an emergency.
+export function inSafetyNet(a: Asset): boolean {
+  if (a.kind === 'savings') return !a.outOfSafetyNet
+  return (a.kind === 'investment' || a.kind === 'shares') && !!a.inSafetyNet
+}
+
 export function summarizeWorth(assets: Asset[], today: string = todayISO()): WorthSummary {
   let owned = 0
   let debts = 0
@@ -78,9 +85,7 @@ export function summarizeWorth(assets: Asset[], today: string = todayISO()): Wor
       continue
     }
     owned += v
-    // Savings always count; an investment counts only if the user says they'd
-    // actually reach for it in an emergency.
-    if (a.kind === 'savings' || (a.kind === 'investment' && a.inSafetyNet)) {
+    if (inSafetyNet(a)) {
       safetyNet += v
       if (!savingsAsOf || a.asOf < savingsAsOf) savingsAsOf = a.asOf
     }

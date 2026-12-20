@@ -31,6 +31,15 @@ export function setGameOn(on: boolean) {
 }
 export const useGameOn = () => useSyncExternalStore(subscribe, isGameOn, () => true)
 
+// Badges still to earn are hidden unless the user asks to see them.
+const SHOW_LOCKED = 'vigor_game_showlocked'
+const isShowLocked = () => read(SHOW_LOCKED) === 'on'
+export function setShowLocked(on: boolean) {
+  localStorage.setItem(SHOW_LOCKED, on ? 'on' : 'off')
+  emit()
+}
+export const useShowLocked = () => useSyncExternalStore(subscribe, isShowLocked, () => false)
+
 export const DEFAULT_STRETCH = 10_000
 export function getStretch(): number {
   const n = Number(read(STRETCH))
