@@ -15,7 +15,7 @@ import BudgetSheet from '../components/BudgetSheet'
 import AssetsSheet from '../components/AssetsSheet'
 import WellbeingSheet from '../components/WellbeingSheet'
 import GroundingSheet from '../components/GroundingSheet'
-import { alertsOn, disableFastAlerts, enableFastAlerts, pushSupported } from '../lib/push'
+import { disableAllAlerts, getAlertPrefs, pushSupported, setAlert, type AlertKind, type AlertPrefs } from '../lib/push'
 
 export default function SettingsScreen() {
   const settings = useSettings()
@@ -104,7 +104,7 @@ export default function SettingsScreen() {
 
       {isOnlineMode && pushSupported() && (
         <Section title="Alerts">
-          <FastAlertsRow />
+          <AlertsRows />
         </Section>
       )}
 
@@ -170,7 +170,7 @@ export default function SettingsScreen() {
             </button>
             <button
               onClick={async () => {
-                await disableFastAlerts().catch(() => {}) // stop this phone getting alerts for this account
+                await disableAllAlerts().catch(() => {}) // stop this phone getting alerts for this account
                 signOut()
               }}
               className="flex-1 py-2.5 rounded-xl bg-ink-800 border border-white/[0.08] text-ink-400 text-sm active:scale-[0.98] transition"
@@ -245,55 +245,62 @@ function Row({ icon, color, label, children }: { icon: string; color: string; la
   )
 }
 
-// Fasting alerts on/off for this phone.
-function FastAlertsRow() {
-  const [on, setOn] = useState<boolean | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+// Alerts on/off for this phone: fasting phases + goal, and bill reminders.
+function AlertsRows() {
+  const [prefs, setPrefs] = useState<AlertPrefs | null>(null)
+  const [busy, setBusy] = useState<AlertKind | null>(null)
+  const [error, setError] = useState<{ kind: AlertKind; msg: string } | null>(null)
   useEffect(() => {
-    alertsOn().then(setOn).catch(() => setOn(false))
+    getAlertPrefs()
+      .then(setPrefs)
+      .catch(() => setPrefs({ fasting: false, bills: false, billsReady: true }))
   }, [])
-  async function toggle() {
-    if (busy || on == null) return
-    setBusy(true)
+  async function toggle(kind: AlertKind) {
+    if (busy || !prefs) return
+    setBusy(kind)
     setError(null)
     try {
-      if (on) {
-        await disableFastAlerts()
-        setOn(false)
-      } else {
-        await enableFastAlerts()
-        setOn(true)
-      }
+      setPrefs(await setAlert(kind, !prefs[kind], prefs))
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.')
-      setOn(await alertsOn().catch(() => false))
+      setError({ kind, msg: e instanceof Error ? e.message : 'Something went wrong.' })
+      setPrefs(await getAlertPrefs().catch(() => prefs))
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
+  const rows: { kind: AlertKind; icon: string; color: string; label: string; hint: string }[] = [
+    { kind: 'fasting', icon: '⏱️', color: '#22d3ee', label: 'Fasting alerts', hint: 'Each new phase, and when you reach your goal' },
+    { kind: 'bills', icon: '💳', color: '#f59e0b', label: 'Bill reminders', hint: 'Recurring charges: 8 pm the day before and 9 am on the day' },
+  ]
   return (
-    <div className="px-3.5 py-3">
-      <div className="flex items-center gap-3">
-        <IconChip icon="🔔" color="#f59e0b" />
-        <span className="flex-1 min-w-0">
-          <span className="block text-sm text-ink-100">Fasting alerts</span>
-          <span className="block text-xs text-ink-500">Each new phase, and when you reach your goal</span>
-        </span>
-        <button
-          role="switch"
-          aria-checked={!!on}
-          aria-label="Fasting alerts"
-          onClick={toggle}
-          disabled={busy || on == null}
-          className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-brand-500' : 'bg-ink-700'} ${busy ? 'opacity-60' : ''}`}
-        >
-          <span
-            className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`}
-          />
-        </button>
-      </div>
-      {error && <p className="text-xs text-warn mt-2 pl-12">{error}</p>}
-    </div>
+    <>
+      {rows.map((r) => {
+        const on = !!prefs?.[r.kind]
+        return (
+          <div key={r.kind} className="px-3.5 py-3">
+            <div className="flex items-center gap-3">
+              <IconChip icon={r.icon} color={r.color} />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm text-ink-100">{r.label}</span>
+                <span className="block text-xs text-ink-500">{r.hint}</span>
+              </span>
+              <button
+                role="switch"
+                aria-checked={on}
+                aria-label={r.label}
+                onClick={() => toggle(r.kind)}
+                disabled={!!busy || !prefs}
+                className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-brand-500' : 'bg-ink-700'} ${busy === r.kind ? 'opacity-60' : ''}`}
+              >
+                <span
+                  className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`}
+                />
+              </button>
+            </div>
+            {error?.kind === r.kind && <p className="text-xs text-warn mt-2 pl-12">{error.msg}</p>}
+          </div>
+        )
+      })}
+    </>
   )
 }

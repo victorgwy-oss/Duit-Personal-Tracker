@@ -27,14 +27,50 @@ async function registration(): Promise<ServiceWorkerRegistration> {
   return reg
 }
 
-// True when this phone is subscribed and notifications are allowed.
-export async function alertsOn(): Promise<boolean> {
-  if (!pushSupported() || Notification.permission !== 'granted') return false
-  const reg = await navigator.serviceWorker.getRegistration()
-  return !!(reg && (await reg.pushManager.getSubscription()))
+export type AlertKind = 'fasting' | 'bills'
+export interface AlertPrefs {
+  fasting: boolean
+  bills: boolean
+  billsReady: boolean // false until migration 0011 has been run
 }
 
-export async function enableFastAlerts(): Promise<void> {
+const missingColumn = (msg: string) => /column|schema cache|does not exist/i.test(msg)
+
+async function currentSub(): Promise<PushSubscription | null> {
+  if (!pushSupported()) return null
+  const reg = await navigator.serviceWorker.getRegistration()
+  return reg ? reg.pushManager.getSubscription() : null
+}
+
+// What this phone gets alerts for.
+export async function getAlertPrefs(): Promise<AlertPrefs> {
+  const off = { fasting: false, bills: false, billsReady: true }
+  if (!pushSupported() || Notification.permission !== 'granted' || !supabase) return off
+  const sub = await currentSub()
+  if (!sub) return off
+  const { data, error } = await supabase
+    .from('push_subscriptions')
+    .select('fasting,bills')
+    .eq('endpoint', sub.endpoint)
+    .maybeSingle()
+  if (error) {
+    // Before migration 0011 there are no per-kind columns: signed up = fasting.
+    if (missingColumn(error.message)) return { fasting: true, bills: false, billsReady: false }
+    throw new Error(error.message)
+  }
+  return data ? { fasting: data.fasting !== false, bills: data.bills === true, billsReady: true } : off
+}
+
+// Turn one kind of alert on or off for this phone. Returns the new settings.
+export async function setAlert(kind: AlertKind, on: boolean, current: AlertPrefs): Promise<AlertPrefs> {
+  const next = { ...current, [kind]: on }
+  if (!next.fasting && !next.bills) {
+    await disableAllAlerts()
+    return { ...next, fasting: false, bills: false }
+  }
+  if (kind === 'bills' && !current.billsReady) {
+    throw new Error('Bill reminders need one more Supabase step (migration 0011).')
+  }
   if (!pushSupported()) throw new Error('This browser can’t show alerts. Open ViGor from your home screen in Chrome.')
   if (!supabase) throw new Error('Sign in to turn on alerts.')
   const perm = await Notification.requestPermission()
@@ -46,32 +82,37 @@ export async function enableFastAlerts(): Promise<void> {
     )
   }
   const reg = await registration()
+  const existing = await reg.pushManager.getSubscription()
   const sub =
-    (await reg.pushManager.getSubscription()) ??
+    existing ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }))
   const json = sub.toJSON()
   const { data } = await supabase.auth.getUser()
   if (!data.user) throw new Error('Sign in to turn on alerts.')
-  const { error } = await supabase.from('push_subscriptions').upsert({
+  const row: Record<string, unknown> = {
     user_id: data.user.id,
     endpoint: sub.endpoint,
     p256dh: json.keys?.p256dh,
     auth: json.keys?.auth,
     updated_at: Date.now(),
-  })
+  }
+  if (current.billsReady) {
+    row.fasting = next.fasting
+    row.bills = next.bills
+  }
+  const { error } = await supabase.from('push_subscriptions').upsert(row)
   if (error) {
-    await sub.unsubscribe().catch(() => {})
+    if (!existing) await sub.unsubscribe().catch(() => {})
     if (/push_subscriptions|schema cache|does not exist/i.test(error.message)) {
       throw new Error('Alerts aren’t set up on the server yet (Supabase step still to do).')
     }
     throw new Error(error.message)
   }
+  return next
 }
 
-export async function disableFastAlerts(): Promise<void> {
-  if (!pushSupported()) return
-  const reg = await navigator.serviceWorker.getRegistration()
-  const sub = reg && (await reg.pushManager.getSubscription())
+export async function disableAllAlerts(): Promise<void> {
+  const sub = await currentSub()
   if (!sub) return
   if (supabase) await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
   await sub.unsubscribe()

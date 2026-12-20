@@ -24,15 +24,16 @@ type Tab = 'home' | 'txns' | 'analytics' | 'recurring' | 'fast' | 'settings'
 
 export default function App() {
   const settings = useSettings()
-  // A tapped fasting alert opens the app at /?tab=fast.
-  const [tab, setTab] = useState<Tab>(() =>
-    new URLSearchParams(window.location.search).get('tab') === 'fast' ? 'fast' : 'home',
-  )
+  // A tapped alert opens the app at /?tab=fast or /?tab=recurring.
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab')
+    return t === 'fast' || t === 'recurring' ? t : 'home'
+  })
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('tab')) history.replaceState(null, '', '/')
     if (!('serviceWorker' in navigator)) return
     const onMsg = (e: MessageEvent) => {
-      if (e.data?.type === 'open-tab' && e.data.tab === 'fast') setTab('fast')
+      if (e.data?.type === 'open-tab' && (e.data.tab === 'fast' || e.data.tab === 'recurring')) setTab(e.data.tab)
     }
     navigator.serviceWorker.addEventListener('message', onMsg)
     return () => navigator.serviceWorker.removeEventListener('message', onMsg)
