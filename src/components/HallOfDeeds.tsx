@@ -178,14 +178,15 @@ function HallBody({ game, currency }: { game: GameState; currency: string }) {
 }
 
 const RANKS: [number, string, string][] = [
-  [1, 'Getting started', 'Wanderer'],
-  [5, 'Finding a rhythm', 'Squire'],
-  [10, 'Consistent', 'Knight'],
-  [15, 'Seasoned', 'Captain'],
-  [20, 'Dependable', 'Warden'],
-  [30, 'Steadfast', 'Lord of the Keep'],
-  [40, 'Unshakeable', 'High Marshal'],
-  [50, 'Legendary', 'Legend of the Realm'],
+  [1, 'Getting started', 'Novice'],
+  [5, 'Finding a rhythm', 'Private'],
+  [10, 'Consistent', 'Sergeant'],
+  [15, 'Seasoned', 'Knight'],
+  [20, 'Dependable', 'Captain'],
+  [25, 'Committed', 'Champion'],
+  [30, 'Steadfast', 'Marshal'],
+  [40, 'Unshakeable', 'Field Marshal'],
+  [50, 'Legendary', 'Grand Marshal'],
 ]
 function rankName(level: number, t: (a: string, b: string) => string) {
   const r = [...RANKS].reverse().find(([l]) => level >= l)!
