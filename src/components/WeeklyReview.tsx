@@ -19,6 +19,12 @@ import { formatMoney, todayISO } from '../lib/format'
 import { fmtHours } from '../lib/fasting'
 import { tint } from '../lib/ui'
 
+// "▼ 0.4 kg", "▲ 0.4 kg" or "no change". Never coloured good or bad.
+export function fmtWeightChange(change: number): string {
+  if (change === 0) return 'no change'
+  return `${change < 0 ? '▼' : '▲'} ${Math.abs(change).toFixed(1)} kg`
+}
+
 // Which week Home offers: on Sunday the week that's ending, on Monday the one
 // that just ended. Other days: none.
 export function reviewWeekForToday(today: string = todayISO()): string | null {
@@ -64,7 +70,7 @@ export function WeeklyReviewCard({ onOpen }: { onOpen: (start: string) => void }
         </span>
         <ChevronRight width={18} height={18} className="text-ink-400" />
       </div>
-      <div className="relative mt-3 grid grid-cols-2 gap-2 text-center">
+      <div className={`relative mt-3 grid gap-2 text-center ${week.weightAvg != null ? 'grid-cols-3' : 'grid-cols-2'}`}>
         <div className="rounded-2xl bg-ink-950/40 border border-white/[0.05] py-2">
           <div className="text-[11px] text-ink-400">Spent</div>
           <div className="text-sm font-semibold text-ink-100 tabular-nums">{formatMoney(week.spent, currency)}</div>
@@ -73,6 +79,14 @@ export function WeeklyReviewCard({ onOpen }: { onOpen: (start: string) => void }
           <div className="text-[11px] text-ink-400">Fasted</div>
           <div className="text-sm font-semibold text-ink-100 tabular-nums">{fmtHours(week.fastHours)} h</div>
         </div>
+        {week.weightAvg != null && (
+          <div className="rounded-2xl bg-ink-950/40 border border-white/[0.05] py-2">
+            <div className="text-[11px] text-ink-400">Weight</div>
+            <div className="text-sm font-semibold text-ink-100 tabular-nums">
+              {week.weightChange != null ? fmtWeightChange(week.weightChange) : `${week.weightAvg.toFixed(1)} kg`}
+            </div>
+          </div>
+        )}
       </div>
     </button>
   )
@@ -96,35 +110,11 @@ function Inner({ initialStart, onClose }: { initialStart: string; onClose: () =>
   const week = useWeek(start)
   const settings = useSettings()
   const currency = settings?.currency ?? 'RM'
-  const thisWeek = weekStartOf(todayISO())
   const money = (n: number) => formatMoney(n, currency)
 
   return (
     <Sheet open onClose={onClose} title="Weekly review" full>
-      {/* Week switcher */}
-      <div className="flex items-center gap-2 mb-4">
-        <button
-          onClick={() => setStart(addDaysISO(start, -7))}
-          className="h-10 w-10 rounded-full bg-ink-800/70 border border-white/[0.06] text-ink-300 flex items-center justify-center"
-          aria-label="Previous week"
-        >
-          <ChevronLeft width={18} height={18} />
-        </button>
-        <div className="flex-1 h-11 rounded-2xl bg-ink-800/50 border border-white/[0.06] flex flex-col items-center justify-center">
-          <span className="text-sm font-semibold text-ink-100 leading-tight">{weekLabel(start)}</span>
-          <span className="text-[11px] text-ink-500">
-            {start === thisWeek ? 'This week (so far)' : start === addDaysISO(thisWeek, -7) ? 'Last week' : 'Mon – Sun'}
-          </span>
-        </div>
-        <button
-          onClick={() => setStart(addDaysISO(start, 7))}
-          disabled={start >= thisWeek}
-          className="h-10 w-10 rounded-full bg-ink-800/70 border border-white/[0.06] text-ink-300 flex items-center justify-center disabled:opacity-30"
-          aria-label="Next week"
-        >
-          <ChevronRight width={18} height={18} />
-        </button>
-      </div>
+      <WeekSwitcher start={start} onChange={setStart} />
 
       {!week ? (
         <p className="text-ink-500 text-sm">Loading…</p>
@@ -188,15 +178,9 @@ function Inner({ initialStart, onClose }: { initialStart: string; onClose: () =>
               <Mini label="Fasts done" value={String(week.fastsDone)} sub={week.fastsDone ? `${week.goalsMet} hit the goal` : undefined} />
               <Mini label="Longest" value={week.longestHours ? `${fmtHours(week.longestHours)} h` : '—'} />
               <Mini
-                label="Weight"
-                value={week.weightNow != null ? `${week.weightNow} kg` : '—'}
-                sub={
-                  week.weightChange != null
-                    ? week.weightChange === 0
-                      ? 'same as before'
-                      : `${week.weightChange < 0 ? '▼' : '▲'} ${Math.abs(week.weightChange)} kg`
-                    : undefined
-                }
+                label="Average weight"
+                value={week.weightAvg != null ? `${week.weightAvg.toFixed(1)} kg` : '—'}
+                sub={week.weightChange != null ? fmtWeightChange(week.weightChange) : undefined}
               />
               {week.stepsDays > 0 && (
                 <Mini
@@ -210,6 +194,36 @@ function Inner({ initialStart, onClose }: { initialStart: string; onClose: () =>
         </div>
       )}
     </Sheet>
+  )
+}
+
+// ‹ 14–20 Dec › : steps a week at a time, never past this week.
+export function WeekSwitcher({ start, onChange }: { start: string; onChange: (start: string) => void }) {
+  const thisWeek = weekStartOf(todayISO())
+  return (
+    <div className="flex items-center gap-2 mb-4">
+      <button
+        onClick={() => onChange(addDaysISO(start, -7))}
+        className="h-10 w-10 rounded-full bg-ink-800/70 border border-white/[0.06] text-ink-300 flex items-center justify-center"
+        aria-label="Previous week"
+      >
+        <ChevronLeft width={18} height={18} />
+      </button>
+      <div className="flex-1 h-11 rounded-2xl bg-ink-800/50 border border-white/[0.06] flex flex-col items-center justify-center">
+        <span className="text-sm font-semibold text-ink-100 leading-tight">{weekLabel(start)}</span>
+        <span className="text-[11px] text-ink-500">
+          {start === thisWeek ? 'This week (so far)' : start === addDaysISO(thisWeek, -7) ? 'Last week' : 'Mon – Sun'}
+        </span>
+      </div>
+      <button
+        onClick={() => onChange(addDaysISO(start, 7))}
+        disabled={start >= thisWeek}
+        className="h-10 w-10 rounded-full bg-ink-800/70 border border-white/[0.06] text-ink-300 flex items-center justify-center disabled:opacity-30"
+        aria-label="Next week"
+      >
+        <ChevronRight width={18} height={18} />
+      </button>
+    </div>
   )
 }
 
@@ -231,7 +245,7 @@ function hoursDelta(now: number, prev: number): string | undefined {
   return `${d > 0 ? '+' : '−'}${Math.abs(d)} h vs last week`
 }
 
-function Block({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
+export function Block({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="card !rounded-2xl px-4 py-3">
       <div className="text-xs font-semibold text-ink-400 mb-1">{title}</div>
@@ -240,7 +254,7 @@ function Block({ title, children }: { title: React.ReactNode; children: React.Re
   )
 }
 
-function Mini({ label, value, sub }: { label: string; value: string; sub?: string }) {
+export function Mini({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-2xl bg-ink-950/40 border border-white/[0.05] px-3 py-2.5">
       <div className="text-[11px] text-ink-500">{label}</div>

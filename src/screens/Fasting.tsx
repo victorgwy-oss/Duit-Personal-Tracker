@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Sheet from '../components/Sheet'
 import AmountField from '../components/AmountField'
+import WeightReviewSheet from '../components/WeightReview'
+import { ChevronRight } from '../components/icons'
 import Keypad, { applyAmountKey } from '../components/Keypad'
 import { PHASE_ICON_PATHS, PhaseIcon } from '../components/PhaseIcon'
 import { ScreenHeader, SectionHeader } from '../components/ui'
@@ -89,6 +91,7 @@ export default function FastingScreen() {
   const [regimenOpen, setRegimenOpen] = useState(false)
   const [switchoverOpen, setSwitchoverOpen] = useState(false)
   const [weightOpen, setWeightOpen] = useState(false)
+  const [weightWeekOpen, setWeightWeekOpen] = useState(false)
   const [stepsOpen, setStepsOpen] = useState(false)
   const [editing, setEditing] = useState<Fast | null>(null)
   const [phasesOpen, setPhasesOpen] = useState(false)
@@ -373,7 +376,7 @@ export default function FastingScreen() {
       </section>
 
       {/* Weight */}
-      <WeightCard weights={weights ?? []} onOpen={() => setWeightOpen(true)} />
+      <WeightCard weights={weights ?? []} onOpen={() => setWeightOpen(true)} onWeekly={() => setWeightWeekOpen(true)} />
 
       {/* History */}
       <section className="mb-4">
@@ -466,6 +469,7 @@ export default function FastingScreen() {
       </Sheet>
       <RegimenSheet open={regimenOpen} onClose={() => setRegimenOpen(false)} profile={prof} running={running} />
       {switchoverOpen && <SwitchoverSheet profile={prof} onClose={() => setSwitchoverOpen(false)} />}
+      {weightWeekOpen && <WeightReviewSheet onClose={() => setWeightWeekOpen(false)} />}
       {weightOpen && <WeightSheet weights={weights ?? []} onClose={() => setWeightOpen(false)} />}
       {stepsOpen && (
         <StepsSheet entries={steps ?? []} profile={health} weights={weights ?? []} onClose={() => setStepsOpen(false)} />
@@ -836,7 +840,7 @@ function sortedWeights(weights: WeightEntry[]): WeightEntry[] {
   return [...weights].sort((a, b) => (a.date === b.date ? a.createdAt - b.createdAt : a.date.localeCompare(b.date)))
 }
 
-function WeightCard({ weights, onOpen }: { weights: WeightEntry[]; onOpen: () => void }) {
+function WeightCard({ weights, onOpen, onWeekly }: { weights: WeightEntry[]; onOpen: () => void; onWeekly: () => void }) {
   const sorted = sortedWeights(weights)
   const latest = sorted[sorted.length - 1]
   // Change over ~30 days: compare with the last entry on or before 30 days ago.
@@ -848,8 +852,8 @@ function WeightCard({ weights, onOpen }: { weights: WeightEntry[]; onOpen: () =>
   const points = sorted.slice(-30)
 
   return (
-    <button onClick={onOpen} className="w-full text-left card !rounded-2xl p-4 mb-6 active:scale-[0.99] transition">
-      <div className="flex items-start justify-between gap-3">
+    <div className="card !rounded-2xl p-4 mb-6">
+      <button onClick={onOpen} className="w-full text-left flex items-start justify-between gap-3 active:opacity-80 transition">
         <div>
           <div className="text-xs text-ink-400">Weight</div>
           {latest ? (
@@ -866,8 +870,17 @@ function WeightCard({ weights, onOpen }: { weights: WeightEntry[]; onOpen: () =>
           )}
         </div>
         {points.length > 1 ? <Sparkline values={points.map((w) => w.kg)} /> : <span className="text-sm text-brand-400">+ Log</span>}
-      </div>
-    </button>
+      </button>
+      {latest && (
+        <button
+          onClick={onWeekly}
+          className="w-full mt-3 pt-3 border-t border-white/[0.06] flex items-center justify-between text-sm text-brand-400 font-medium"
+        >
+          Weekly recap
+          <ChevronRight width={16} height={16} className="text-ink-500" />
+        </button>
+      )}
+    </div>
   )
 }
 

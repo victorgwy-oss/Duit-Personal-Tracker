@@ -42,8 +42,8 @@ export interface WeekReview {
   fastsDone: number // fasts that ended this week
   goalsMet: number
   longestHours: number // longest fast that ended this week
-  weightNow: number | null // latest weigh-in up to the end of the week
-  weightChange: number | null // vs the latest weigh-in before the week started
+  weightAvg: number | null // average of the week's weigh-ins
+  weightChange: number | null // vs the average of the last week that had any
   stepsTotal: number
   stepsDays: number // days with a step count logged
   activeKcal: number // Samsung Health kcal where entered, estimated otherwise
@@ -65,13 +65,42 @@ function fastHoursBetween(fasts: Fast[], fromMs: number, toMs: number, now: numb
   return total / HOUR
 }
 
-function latestWeight(weights: WeightEntry[], onOrBefore: string): WeightEntry | null {
-  let best: WeightEntry | null = null
+export interface WeightWeek {
+  start: string // Monday
+  points: { date: string; kg: number }[] // one per day weighed, oldest first
+  avg: number // to 0.1 kg
+  low: number
+  high: number
+  change: number | null // avg minus the previous weighed week's avg
+  prevStart: string | null // that week's Monday (may be more than a week back)
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10
+
+// Every week with at least one weigh-in, oldest first. Averages rather than
+// single readings, because daily weight swings with water and food. If a day
+// has several entries, the last one logged counts.
+export function weightWeeks(weights: WeightEntry[]): WeightWeek[] {
+  const byDay = new Map<string, WeightEntry>()
   for (const w of weights) {
-    if (w.deleted || w.date > onOrBefore) continue
-    if (!best || w.date > best.date || (w.date === best.date && w.createdAt > best.createdAt)) best = w
+    if (w.deleted) continue
+    const seen = byDay.get(w.date)
+    if (!seen || w.createdAt >= seen.createdAt) byDay.set(w.date, w)
   }
-  return best
+  const byWeek = new Map<string, { date: string; kg: number }[]>()
+  for (const w of [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date))) {
+    const k = weekStartOf(w.date)
+    byWeek.set(k, [...(byWeek.get(k) ?? []), { date: w.date, kg: w.kg }])
+  }
+  const out: WeightWeek[] = []
+  for (const [start, points] of byWeek) {
+    const kgs = points.map((p) => p.kg)
+    const avg = round1(kgs.reduce((s, n) => s + n, 0) / kgs.length)
+    const prev = out[out.length - 1]
+    // From the rounded averages, so the figures on screen always add up.
+    out.push({ start, points, avg, low: Math.min(...kgs), high: Math.max(...kgs), change: prev ? round1(avg - prev.avg) : null, prevStart: prev?.start ?? null })
+  }
+  return out
 }
 
 export function computeWeek(
@@ -123,10 +152,7 @@ export function computeWeek(
   const goalsMet = ended.filter((f) => elapsedMs(f, now) / HOUR >= f.goalHours - 1e-9).length
   const longestHours = ended.reduce((m, f) => Math.max(m, elapsedMs(f, now) / HOUR), 0)
 
-  const wNow = latestWeight(input.weights, end)
-  const wBefore = latestWeight(input.weights, prevEnd)
-  const weightNow = wNow && wNow.date >= start ? wNow.kg : null
-  const weightChange = weightNow != null && wBefore ? Math.round((weightNow - wBefore.kg) * 10) / 10 : null
+  const weightWeek = weightWeeks(input.weights).find((w) => w.start === start)
 
   const st = stepsBetween(input.steps ?? [], start, end)
   const ratio = kcalPerStep(input.steps ?? [])
@@ -149,11 +175,11 @@ export function computeWeek(
     fastsDone: ended.length,
     goalsMet,
     longestHours,
-    weightNow,
-    weightChange,
+    weightAvg: weightWeek?.avg ?? null,
+    weightChange: weightWeek?.change ?? null,
     stepsTotal: st.total,
     stepsDays: st.days,
     activeKcal,
-    hasAnything: inWeek.length > 0 || fastHours > 0 || weightNow != null || invested > 0 || st.days > 0,
+    hasAnything: inWeek.length > 0 || fastHours > 0 || weightWeek != null || invested > 0 || st.days > 0,
   }
 }
