@@ -51,9 +51,9 @@ export interface WeekReview {
 }
 
 // Local midnight at the start of an ISO date, as epoch ms.
-const startMs = (iso: string) => fromISO(iso).getTime()
+export const startMs = (iso: string) => fromISO(iso).getTime()
 
-function fastHoursBetween(fasts: Fast[], fromMs: number, toMs: number, now: number): number {
+export function fastHoursBetween(fasts: Fast[], fromMs: number, toMs: number, now: number): number {
   let total = 0
   for (const f of fasts) {
     if (f.deleted) continue

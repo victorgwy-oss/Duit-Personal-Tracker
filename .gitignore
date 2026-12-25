@@ -11,3 +11,7 @@ dist-ssr
 *.csv
 .vscode/*
 !.vscode/extensions.json
+
+# Files exported from the app — never commit
+*.xlsx
+vigor-backup-*.json

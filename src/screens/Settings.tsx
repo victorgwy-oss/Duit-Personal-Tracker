@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSettings } from '../hooks/useData'
 import { saveSettings } from '../lib/repo'
 import { exportBackup, importBackup } from '../lib/backup'
+import { downloadSpreadsheet } from '../lib/exportData'
 import { isOnlineMode, syncNow } from '../lib/sync'
 import { signOut } from '../lib/supabase'
 import { UploadIcon, DownloadIcon, ChevronRight } from '../components/icons'
@@ -46,6 +47,16 @@ export default function SettingsScreen() {
     await saveSettings(patch)
     setSavedFlash(true)
     setTimeout(() => setSavedFlash(false), 1200)
+  }
+
+  async function onExportData() {
+    try {
+      await downloadSpreadsheet()
+      setImportMsg('Spreadsheet saved to your downloads.')
+    } catch (err) {
+      setImportMsg(err instanceof Error ? err.message : 'Export failed.')
+    }
+    setTimeout(() => setImportMsg(''), 4000)
   }
 
   async function onImportFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -124,13 +135,14 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title="Data & backup">
+        <NavRow icon="📊" color="#22c55e" label="Export for analysis" hint="Excel file" onClick={onExportData} />
         <div className="p-3">
           <div className="flex gap-2">
             <button
               onClick={exportBackup}
               className="flex-1 py-3 rounded-xl bg-brand-500/15 border border-brand-500/25 text-brand-400 text-sm font-medium flex items-center justify-center gap-2 active:scale-[0.98] transition"
             >
-              <DownloadIcon width={18} height={18} /> Export
+              <DownloadIcon width={18} height={18} /> Back up
             </button>
             <button
               onClick={() => fileRef.current?.click()}
@@ -144,7 +156,7 @@ export default function SettingsScreen() {
           <p className="text-xs text-ink-500 mt-2.5 px-0.5">
             {isOnlineMode
               ? 'Everything also syncs to your account. A backup file is a second copy you keep yourself.'
-              : 'Your data lives on this device. Export a backup regularly, or restore it on another device.'}
+              : 'Your data lives on this device. Back up regularly, or restore it on another device.'}
           </p>
         </div>
       </Section>
